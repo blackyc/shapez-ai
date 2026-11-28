@@ -198,7 +198,7 @@ class ShapezAiOrchestrator:
                         level=session.level,
                         goal_shape=session.goal.get("shape", ""),
                         model=self.llm.model,
-                        thought=f"Указание игрока: «{user_msg}». Вызов реальных инструментов: {', '.join(tc.get('name') for tc in tool_calls)}",
+                        thought=f"玩家指令：「{user_msg}」。调用真实工具：{', '.join(tc.get('name') for tc in tool_calls)}",
                         plan_action="chat_tool_execution",
                         dispatched_actions=action_records,
                         status="success"
@@ -218,10 +218,10 @@ class ShapezAiOrchestrator:
                         {"role": "user", "content": feedback_prompt}
                     ]
                     final_llm_res = await self.llm.chat_json(feedback_msgs, temperature=0.1)
-                    reply_text = final_llm_res.get("reply", "Действие выполнено на основе полученных диагностических данных.")
+                    reply_text = final_llm_res.get("reply", "已根据诊断数据执行操作。")
 
                 else:
-                    reply_text = llm_res.get("reply", "Ваше указание принято.")
+                    reply_text = llm_res.get("reply", "已收到你的指令。")
 
                 ai_chat = ChatMessage(sender="ai", text=reply_text, applied_preferences=new_prefs)
                 self.session_mgr.add_chat_message(sid, ai_chat)
@@ -235,7 +235,7 @@ class ShapezAiOrchestrator:
 
             except Exception as e:
                 logger.error(f"Chat processing error: {e}", exc_info=True)
-                fallback = f"Принято: «{user_msg}». Ошибка вызова: {e}"
+                fallback = f"已收到：「{user_msg}」。调用出错：{e}"
                 ai_chat = ChatMessage(sender="ai", text=fallback)
                 self.session_mgr.add_chat_message(sid, ai_chat)
                 return web.json_response({"success": True, "reply": fallback, "preferences": session.preferences})
@@ -326,8 +326,8 @@ class ShapezAiOrchestrator:
             self.state = "PAUSED"
             logger.info("AI is in PAUSED state (default safe mode). Awaiting user resume command.")
             await self.server.call("set_hud_status", {
-                "status": "PAUSED",
-                "thought": "ИИ в режиме ожидания. Нажмите [▶ Возобновить], чтобы начать."
+                "status": "已暂停",
+                "thought": "AI 待命中。点击 [▶ 恢复 AI] 开始。"
             })
 
     async def _on_pause_toggle(self, data: Dict[str, Any]):
@@ -435,8 +435,8 @@ class ShapezAiOrchestrator:
                                     asyncio.create_task(self.plan_and_build_factory())
                         else:
                             await self.server.call("set_hud_status", {
-                                "status": "PAUSED (Stall)",
-                                "thought": "Обнаружен простой фабрики. Для авторемонта нажмите [▶ Возобновить ИИ]."
+                                "status": "已暂停（产线停滞）",
+                                "thought": "检测到产线停滞。点击 [▶ 恢复 AI] 自动修复。"
                             })
 
             except Exception as e:
@@ -483,7 +483,7 @@ class ShapezAiOrchestrator:
                 level=prev_lvl,
                 goal_shape=goal.get("shape", ""),
                 model=self.llm.model,
-                thought=f"Уровень {prev_lvl} успешно завершен! Автономный переход к Уровню {target_lvl}.",
+                thought=f"第 {prev_lvl} 关已完成！自动进入第 {target_lvl} 关。",
                 plan_action=f"advance_to_level_{target_lvl}",
                 dispatched_actions=actions_list,
                 status="success"
@@ -491,8 +491,8 @@ class ShapezAiOrchestrator:
             self.session_mgr.record_reasoning(self.session_id, reasoning_entry)
 
             await self.server.call("set_hud_status", {
-                "status": f"Level {prev_lvl} Complete!",
-                "thought": f"Уровень {prev_lvl} завершен! Запуск автономного цикла для Уровня {target_lvl}..."
+                "status": f"第 {prev_lvl} 关完成！",
+                "thought": f"第 {prev_lvl} 关完成！正在为第 {target_lvl} 关启动自主流程…"
             })
 
             await asyncio.sleep(2.0)
@@ -507,8 +507,8 @@ class ShapezAiOrchestrator:
                 self.state = "PAUSED"
                 logger.info(f"Level {target_lvl} ready, but AI is paused. Awaiting user resume.")
                 await self.server.call("set_hud_status", {
-                    "status": "PAUSED",
-                    "thought": f"Уровень {target_lvl} доступен. Нажмите [▶ Возобновить ИИ] для продолжения."
+                    "status": "已暂停",
+                    "thought": f"第 {target_lvl} 关已解锁。点击 [▶ 恢复 AI] 继续。"
                 })
 
     async def plan_and_build_factory(self, session_id: Optional[str] = None):
@@ -555,8 +555,8 @@ class ShapezAiOrchestrator:
 
                 logger.info(f"Starting planning for Level {level} (Target Shape: '{target_shape}', FPS: {fps})")
                 await self.server.call("set_hud_status", {
-                    "status": "Analyzing Goal",
-                    "thought": f"Анализ цели уровня {level}: {target_shape}. Консультация с Qwen3.5..."
+                    "status": "分析目标",
+                    "thought": f"正在分析第 {level} 关目标：{target_shape}，咨询 Qwen3.5…"
                 })
 
                 # 2. Consult LLM for strategic decision
@@ -575,7 +575,7 @@ class ShapezAiOrchestrator:
                 llm_latency = 0.0
                 try:
                     llm_plan = await self.llm.chat_json(messages, temperature=0.1)
-                    thought = llm_plan.get("thought", "Планирование компактной линии добычи и доставки")
+                    thought = llm_plan.get("thought", "规划紧凑的开采与运输产线")
                     meta = llm_plan.get("_meta", {})
                     reasoning_text = meta.get("reasoning_content", "")
                     llm_latency = meta.get("duration_ms", 0.0)
@@ -583,12 +583,12 @@ class ShapezAiOrchestrator:
                     if reasoning_text:
                         logger.info(f"LLM Native CoT: {reasoning_text[:120]}...")
                     await self.server.call("set_hud_status", {
-                        "status": "Strategy Formulated",
-                        "thought": f"ИИ: {thought}"
+                        "status": "策略已生成",
+                        "thought": f"AI：{thought}"
                     })
                 except Exception as e:
                     logger.warning(f"LLM request error ({e}), proceeding with tactical fallback.")
-                    thought = f"Автономное тактическое построение для {target_shape}"
+                    thought = f"为 {target_shape} 自主战术建造"
 
                 # Cancel-in-flight check: if user paused during LLM generation, discard
                 if self.session_mgr.is_paused(sid):
@@ -699,10 +699,10 @@ class ShapezAiOrchestrator:
                     )
                     plan_action = f"cut_paint_and_deliver_{target_shape}"
                     short_plan = [
-                        f"Добыча сырья {req.raw_shape} на {shape_pos}",
-                        f"Модуль резки (keep half={req.keep_half}) с утилизацией отходов",
-                        f"Добыча красителя {req.color} на {color_pos}",
-                        f"Модуль окраски (Painter) и подача половины фигуры {target_shape} в слот Хаба {hub_slot}"
+                        f"在 {shape_pos} 开采原料 {req.raw_shape}",
+                        f"切割模块（保留半片={req.keep_half}）并销毁废料",
+                        f"在 {color_pos} 开采染料 {req.color}",
+                        f"染色模块（Painter）并把半片 {target_shape} 送入枢纽槽位 {hub_slot}"
                     ]
 
                 elif req.op_type == "mix_and_paint":
@@ -776,10 +776,10 @@ class ShapezAiOrchestrator:
                     )
                     plan_action = f"mix_paint_and_deliver_{target_shape}"
                     short_plan = [
-                        f"Добыча фигур {req.raw_shape} на {shape_pos}",
-                        f"Добыча красителя {c1_target} на {color1_pos} и {c2_target} на {color2_pos}",
-                        f"Смешивание в Color Mixer для получения красителя {req.color}",
-                        f"Окраска фигур в Painter и подача {target_shape} в слот Хаба {hub_slot}"
+                        f"在 {shape_pos} 开采形状 {req.raw_shape}",
+                        f"在 {color1_pos} 开采染料 {c1_target}，在 {color2_pos} 开采 {c2_target}",
+                        f"用混色器（Color Mixer）合成染料 {req.color}",
+                        f"在 Painter 中染色并把 {target_shape} 送入枢纽槽位 {hub_slot}"
                     ]
 
                 elif req.op_type == "paint":
@@ -849,9 +849,9 @@ class ShapezAiOrchestrator:
                     )
                     plan_action = f"paint_and_deliver_{target_shape}"
                     short_plan = [
-                        f"Добыча фигур {req.raw_shape} на {shape_pos}",
-                        f"Добыча красителя {req.color} на {color_pos}",
-                        f"Модуль окраски (Painter) и подача в слот Хаба {hub_slot}"
+                        f"在 {shape_pos} 开采形状 {req.raw_shape}",
+                        f"在 {color_pos} 开采染料 {req.color}",
+                        f"染色模块（Painter）并送入枢纽槽位 {hub_slot}"
                     ]
 
                 elif req.op_type == "cut":
@@ -890,9 +890,9 @@ class ShapezAiOrchestrator:
                     )
                     plan_action = f"cutter_and_deliver_{target_shape}"
                     short_plan = [
-                        f"Добыча сырья {req.raw_shape} на {patch_pos}",
-                        f"Компактный модуль резки (keep half={req.keep_half}) с утилизацией отходов",
-                        f"Доставка половины фигуры {target_shape} в слот Хаба {hub_slot}"
+                        f"在 {patch_pos} 开采原料 {req.raw_shape}",
+                        f"紧凑切割模块（保留半片={req.keep_half}）并销毁废料",
+                        f"把半片 {target_shape} 送入枢纽槽位 {hub_slot}"
                     ]
 
                 else:
@@ -929,9 +929,9 @@ class ShapezAiOrchestrator:
                     )
                     plan_action = f"mine_and_deliver_{target_shape}"
                     short_plan = [
-                        f"Установка майнера на залежи {patch_pos}",
-                        f"Ортогональная магистраль конвейеров до слота Хаба {hub_slot}",
-                        "Подача в Хаб и мониторинг темпа доставки"
+                        f"在矿脉 {patch_pos} 安装采矿机",
+                        f"正交传送带总线接到枢纽槽位 {hub_slot}",
+                        "接入枢纽并监控交付速率"
                     ]
 
                 # Fallback: if routing was blocked by obsolete factory entities, clear corridors and retry
@@ -962,8 +962,8 @@ class ShapezAiOrchestrator:
                 if not route_specs:
                     logger.error("A* pathfinder could not find an unblocked path to the Hub!")
                     await self.server.call("set_hud_status", {
-                        "status": "Routing Failed",
-                        "thought": "Не удалось найти свободный путь от залежи к Хабу."
+                        "status": "布线失败",
+                        "thought": "未能找到从矿脉到枢纽的空闲路径。"
                     })
                     return
 
@@ -978,8 +978,8 @@ class ShapezAiOrchestrator:
                 # 5. Preflight verification
                 self.state = "CONSTRUCTING"
                 await self.server.call("set_hud_status", {
-                    "status": "Validating Plan",
-                    "thought": f"Проверка возможности строительства {len(route_specs)} объектов..."
+                    "status": "校验方案",
+                    "thought": f"校验 {len(route_specs)} 个部件的可建造性…"
                 })
 
                 preflight_res = await self.server.call("preflight_check", {
@@ -989,8 +989,8 @@ class ShapezAiOrchestrator:
                 if not preflight_res or not preflight_res.get("valid"):
                     logger.error(f"Preflight check rejected plan: {preflight_res}")
                     await self.server.call("set_hud_status", {
-                        "status": "Preflight Failed",
-                        "thought": f"Ошибка валидации: {preflight_res.get('reason', 'Unknown')}"
+                        "status": "预检失败",
+                        "thought": f"校验失败：{preflight_res.get('reason', 'Unknown')}"
                     })
                     return
 
@@ -1002,8 +1002,8 @@ class ShapezAiOrchestrator:
 
                 # 6. Execute atomic batch placement
                 await self.server.call("set_hud_status", {
-                    "status": "Constructing",
-                    "thought": f"Строительство фабрики ({len(route_specs)} компонентов)..."
+                    "status": "施工中",
+                    "thought": f"正在建造工厂（{len(route_specs)} 个部件）…"
                 })
 
                 exec_res = await self.server.call("execute_batch", {
@@ -1051,15 +1051,15 @@ class ShapezAiOrchestrator:
                     logger.info(f"Successfully constructed production line '{line_id}' ({exec_time_ms}ms)!")
                     self.state = "VERIFYING_PRODUCTION"
                     await self.server.call("set_hud_status", {
-                        "status": "Operational",
-                        "thought": f"Фабрика запущена ({exec_time_ms}мс)! Верификация поставки '{target_shape}'..."
+                        "status": "运行中",
+                        "thought": f"工厂已启动（{exec_time_ms}ms）！正在验证「{target_shape}」的交付…"
                     })
                 else:
                     logger.error(f"Batch execution failed: {exec_res}")
                     self.state = "IDLE"
                     await self.server.call("set_hud_status", {
-                        "status": "Build Failed",
-                        "thought": f"Сбой размещения: {exec_res.get('detail', 'Unknown error')}"
+                        "status": "建造失败",
+                        "thought": f"放置失败：{exec_res.get('detail', 'Unknown error')}"
                     })
 
             except Exception as e:

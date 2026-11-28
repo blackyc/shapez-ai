@@ -101,7 +101,7 @@ class AgentToolExecutor:
         is_working = throughput > 0.05 or delivered > 0
 
         if not miners:
-            issues.append("На карте отсутствуют майнеры (нет добычи сырья).")
+            issues.append("地图上没有采矿机（无原料产出）。")
         else:
             # Check if miners are extracting the right raw shape
             has_matching_miner = False
@@ -110,36 +110,36 @@ class AgentToolExecutor:
                     has_matching_miner = True
                     break
             if not has_matching_miner:
-                issues.append("Майнеры установлены вне залежей ресурсов или заблокированы.")
+                issues.append("采矿机不在矿脉上或被阻塞。")
 
         if belt_count == 0:
-            issues.append("Конвейерные ленты отсутствуют на карте.")
+            issues.append("地图上没有传送带。")
 
         if not hub_entrances:
-            issues.append("Нет ни одного конвейера, направленного во вход Хаба.")
+            issues.append("没有任何传送带接入枢纽入口。")
 
         if watchdog_report.get("stalled"):
-            issues.append(f"Зафиксирован простой: нет доставки в течение {watchdog_report.get('time_since_progress', 0):.1f}с.")
+            issues.append(f"检测到停滞：已有 {watchdog_report.get('time_since_progress', 0):.1f} 秒没有交付。")
             missing_cnt = watchdog_report.get("missing_entities_count", 0)
             if missing_cnt > 0:
-                issues.append(f"Обнаружено {missing_cnt} отсутствующих/разрушенных компонентов фабрики.")
+                issues.append(f"发现 {missing_cnt} 个缺失或损坏的工厂部件。")
 
         is_paused = self.session_mgr.is_paused(session_id)
         orch_state = getattr(self.orchestrator, "state", "IDLE")
 
         # Summary text
-        pause_note = "ИИ активен (не на паузе)" if not is_paused else "ИИ на паузе игроком"
+        pause_note = "AI 运行中（未暂停）" if not is_paused else "AI 已被玩家暂停"
         if is_working:
             summary = (
-                f"Фабрика функционирует нормально. Уровень {level}, цель: '{target_shape}'. "
-                f"Прогресс: {delivered}/{required} доставлено. Текущий темп поставки: {throughput:.1f} шт/с. "
-                f"Активно майнеров: {len(miners)}, оборудования: {len(processors)}, входов в Хаб: {len(hub_entrances)}. {pause_note}."
+                f"工厂运行正常。第 {level} 关，目标：'{target_shape}'。"
+                f"进度：已交付 {delivered}/{required}，当前交付速率：{throughput:.1f} 个/秒。"
+                f"采矿机 {len(miners)} 台，加工设备 {len(processors)} 台，枢纽入口 {len(hub_entrances)} 个。{pause_note}。"
             )
         else:
-            issues_str = "; ".join(issues) if issues else "Темп поставки 0.0 шт/с, фигуры не поступают в Хаб."
+            issues_str = "; ".join(issues) if issues else "交付速率为 0，形状没有进入枢纽。"
             summary = (
-                f"Диагностика выявила сбой в работе фабрики. Уровень {level}, цель: '{target_shape}'. "
-                f"Прогресс: {delivered}/{required}. Темп поставки: 0.0 шт/с. Проблемы: {issues_str}. {pause_note}."
+                f"诊断发现工厂异常。第 {level} 关，目标：'{target_shape}'。"
+                f"进度：{delivered}/{required}，交付速率 0。问题：{issues_str}。{pause_note}。"
             )
 
         return {
@@ -174,7 +174,7 @@ class AgentToolExecutor:
             return {
                 "success": False,
                 "paused": True,
-                "error": "ИИ на паузе. Модификация игрового мира заблокирована. Возобновите ИИ для проведения ремонта.",
+                "error": "AI 已暂停，禁止修改游戏世界。请恢复 AI 后再修复。",
                 "reason": reason
             }
 
@@ -200,7 +200,7 @@ class AgentToolExecutor:
             return {
                 "success": False,
                 "paused": True,
-                "error": "ИИ на паузе. Перепланирование со строительством заблокировано. Возобновите ИИ для перестройки фабрики."
+                "error": "AI 已暂停，禁止带建造的重规划。请恢复 AI 后再重建工厂。"
             }
 
         if preferences:
@@ -211,7 +211,7 @@ class AgentToolExecutor:
             "success": True,
             "paused": False,
             "action": "replan_initiated",
-            "message": "Запущено полное перепланирование фабрики с учетом новых параметров."
+            "message": "已按新参数启动整厂重规划。"
         }
 
     async def inspect_tile(self, x: int, y: int) -> Dict[str, Any]:

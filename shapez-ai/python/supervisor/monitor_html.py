@@ -11,7 +11,7 @@ MONITOR_HTML = """<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Shapez AI — Cognitive Engineering Cockpit N-0.3.0</title>
+    <title>Shapez AI — 认知工程驾驶舱 N-0.3.0</title>
     <style>
         :root {
             --bg-base: #0a0512;
@@ -34,7 +34,7 @@ MONITOR_HTML = """<!DOCTYPE html>
         body {
             background-color: var(--bg-base);
             color: var(--text-main);
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
             padding: 16px 24px;
             min-height: 100vh;
         }
@@ -454,122 +454,122 @@ MONITOR_HTML = """<!DOCTYPE html>
             </div>
         </div>
         <div class="header-controls">
-            <button class="btn btn-pause" id="btn-pause-toggle" onclick="togglePause()">Возобновить ИИ</button>
+            <button class="btn btn-pause" id="btn-pause-toggle" onclick="togglePause()">恢复 AI</button>
             <select class="session-select" id="session-select" onchange="changeSession()">
                 <option value="session_primary">session_primary</option>
             </select>
-            <button class="btn" onclick="triggerReplan()">Перепланировать</button>
-            <button class="btn" onclick="moveWindow(1)">Монитор 1</button>
-            <button class="btn" onclick="moveWindow(2)">Монитор 2</button>
+            <button class="btn" onclick="triggerReplan()">重新规划</button>
+            <button class="btn" onclick="moveWindow(1)">显示器 1</button>
+            <button class="btn" onclick="moveWindow(2)">显示器 2</button>
         </div>
     </header>
 
     <div class="grid-top">
         <div class="metric-card">
-            <span class="metric-title">Текущая цель & Уровень</span>
+            <span class="metric-title">当前目标与关卡</span>
             <span class="metric-value" id="val-level">Lvl 1: CuCuCuCu</span>
-            <span class="metric-sub" id="val-progress">0 / 30 доставлено</span>
+            <span class="metric-sub" id="val-progress">已交付 0 / 30</span>
         </div>
         <div class="metric-card">
-            <span class="metric-title">Темп поставки (Throughput)</span>
+            <span class="metric-title">交付速率（Throughput）</span>
             <span class="metric-value" id="val-throughput">0.0 /s</span>
             <span class="metric-sub" id="val-fps">60 FPS</span>
         </div>
         <div class="metric-card">
-            <span class="metric-title">Задержки LLM & Сборки</span>
+            <span class="metric-title">LLM 与建造耗时</span>
             <span class="metric-value" id="val-latencies">0ms / 0ms</span>
-            <span class="metric-sub" id="val-model">Модель: Qwen3.5-9B-Q8_0</span>
+            <span class="metric-sub" id="val-model">模型：Qwen3.5-9B-Q8_0</span>
         </div>
         <div class="metric-card">
-            <span class="metric-title">Состояние мира & Ревизия</span>
+            <span class="metric-title">世界状态与版本</span>
             <span class="metric-value" id="val-revision">Rev #1</span>
-            <span class="metric-sub" id="val-status-detail">Watchdog активен</span>
+            <span class="metric-sub" id="val-status-detail">Watchdog 已启用</span>
         </div>
     </div>
 
     <div class="grid-main">
-        <!-- 1. Текущая цель и план развития -->
+        <!-- 1. 当前目标与发展路线 -->
         <div class="card">
             <div class="card-header">
-                <h2>Задача и Дорожная карта</h2>
+                <h2>任务与路线图</h2>
                 <span class="badge" id="badge-goal-type">Direct Route</span>
             </div>
             <div class="content-box">
                 <div style="margin-bottom: 8px;">
-                    <strong>Текущий этап:</strong> <span id="txt-active-phase">Ожидание запуска</span>
+                    <strong>当前阶段：</strong> <span id="txt-active-phase">等待启动</span>
                 </div>
                 <div style="font-size: 11px; color: var(--text-dim); margin-bottom: 6px;">
-                    <strong>Краткосрочный план:</strong>
+                    <strong>短期计划：</strong>
                 </div>
                 <ul id="list-short-plan" style="padding-left: 18px; margin-bottom: 10px; font-size: 11px;">
-                    <li>Определение ресурсной залежи</li>
-                    <li>Построение конвейера с turn-penalty</li>
-                    <li>Проверка preflight check и запуск линии</li>
+                    <li>定位资源矿脉</li>
+                    <li>按转弯代价布线</li>
+                    <li>预检并启动产线</li>
                 </ul>
                 <div style="font-size: 11px; color: var(--text-dim); margin-bottom: 6px;">
-                    <strong>Долгосрочная стратегия:</strong>
+                    <strong>长期策略：</strong>
                 </div>
                 <ul id="list-long-plan" style="padding-left: 18px; font-size: 11px; color: var(--text-muted);">
-                    <li>Базовая добыча (Lvl 1-3)</li>
-                    <li>Модульная резка (Lvl 4-7)</li>
-                    <li>Смешивание и окраска (Lvl 8-11)</li>
+                    <li>基础开采（1-3 关）</li>
+                    <li>模块化切割（4-7 关）</li>
+                    <li>混色与染色（8-11 关）</li>
                 </ul>
             </div>
         </div>
 
-        <!-- 2. Архитектурное объяснение -->
+        <!-- 2. 架构说明 -->
         <div class="card">
             <div class="card-header">
-                <h2>Архитектурное решение (AI Strategy)</h2>
+                <h2>架构决策（AI Strategy）</h2>
                 <span class="badge" id="badge-patch">Patch (0, 0)</span>
             </div>
             <div class="content-box">
                 <div class="thought-box" id="txt-thought">
-                    Нажмите «Возобновить ИИ» или введите указание в чате, чтобы начать автономное планирование.
+                    点击「恢复 AI」或在对话框下达指令，即可开始自主规划。
                 </div>
                 <div style="margin-top: 10px; font-size: 11px; color: var(--text-dim);">
-                    <strong>Инженерные предпочтения:</strong>
+                    <strong>工程偏好：</strong>
                     <div style="display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap;">
-                        <span class="badge">Компактность</span>
-                        <span class="badge">Симметрия</span>
-                        <span class="badge">Манхэттен-шины</span>
-                        <span class="badge">Повторное использование</span>
+                        <span class="badge">紧凑</span>
+                        <span class="badge">对称</span>
+                        <span class="badge">曼哈顿总线</span>
+                        <span class="badge">复用</span>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- 3. Настоящий поток мыслей LLM (Chain of Thought / <think>) -->
+        <!-- 3. LLM 真实思维流（Chain of Thought / <think>） -->
         <div class="card">
             <div class="card-header">
-                <h2>Native CoT (Поток рассуждений)</h2>
+                <h2>原生 CoT（推理流）</h2>
                 <span class="badge" id="badge-cot-len">0 tokens</span>
             </div>
             <div class="content-box">
-                <div class="cot-box" id="txt-cot">Поток внутренних рассуждений модели появится после генерации решения...</div>
+                <div class="cot-box" id="txt-cot">模型内部推理将在生成方案后显示…</div>
             </div>
         </div>
 
-        <!-- 4. Инженерный чертеж и топология -->
+        <!-- 4. 工程图纸与拓扑 -->
         <div class="card">
             <div class="card-header">
-                <h2>Топология фабрики</h2>
-                <span class="badge" id="badge-components">0 объектов</span>
+                <h2>工厂拓扑</h2>
+                <span class="badge" id="badge-components">0 个部件</span>
             </div>
             <div class="content-box">
                 <div style="margin-bottom: 8px;">
-                    <strong>План сборки:</strong> <span id="txt-plan-action">None</span>
+                    <strong>建造方案：</strong> <span id="txt-plan-action">None</span>
                 </div>
                 <ul class="actions-list" id="list-actions">
-                    <li class="action-item"><span>Ожидание первого плана...</span><span>--</span></li>
+                    <li class="action-item"><span>等待首个方案…</span><span>--</span></li>
                 </ul>
             </div>
         </div>
 
-        <!-- 5. Диагностика исполнения & Watchdog -->
+        <!-- 5. 执行诊断与 Watchdog -->
         <div class="card">
             <div class="card-header">
-                <h2>Диагностика и самовосстановление</h2>
+                <h2>诊断与自愈</h2>
                 <span class="badge" id="badge-watchdog">Ready</span>
             </div>
             <div class="content-box">
@@ -577,25 +577,25 @@ MONITOR_HTML = """<!DOCTYPE html>
                     <strong>Preflight Check:</strong> <span id="txt-preflight" style="color: var(--accent-green);">Valid</span>
                 </div>
                 <div style="margin-bottom: 6px;">
-                    <strong>Статус Watchdog:</strong> <span id="txt-watchdog-lines">0 активных линий отслеживается</span>
+                    <strong>Watchdog 状态：</strong> <span id="txt-watchdog-lines">正在跟踪 0 条产线</span>
                 </div>
                 <div style="margin-bottom: 6px;">
-                    <strong>Узкие места (Bottlenecks):</strong> <span id="txt-bottlenecks" style="color: var(--accent-cyan);">Не обнаружено</span>
+                    <strong>瓶颈（Bottlenecks）：</strong> <span id="txt-bottlenecks" style="color: var(--accent-cyan);">未发现</span>
                 </div>
                 <div id="txt-last-repair" style="font-size: 11px; color: var(--text-muted); margin-top: 8px;">
-                    Событий разрушения не зафиксировано.
+                    暂无破坏事件记录。
                 </div>
             </div>
         </div>
 
-        <!-- 6. Моды и улучшения Hub -->
+        <!-- 6. 模组与枢纽升级 -->
         <div class="card">
             <div class="card-header">
-                <h2>Моды и обновления</h2>
-                <span class="badge" id="badge-mods-count">14 модов</span>
+                <h2>模组与升级</h2>
+                <span class="badge" id="badge-mods-count">14 个模组</span>
             </div>
             <div class="content-box">
-                <div style="font-size: 11px; color: var(--text-dim); margin-bottom: 4px;"><strong>Активные моды:</strong></div>
+                <div style="font-size: 11px; color: var(--text-dim); margin-bottom: 4px;"><strong>已启用模组：</strong></div>
                 <div class="mods-tags" id="container-mods">
                     <span class="mod-tag">4 way Balancer</span>
                     <span class="mod-tag">Mirrored Buildings</span>
@@ -605,10 +605,10 @@ MONITOR_HTML = """<!DOCTYPE html>
                     <span class="mod-tag">Edge Rotation</span>
                 </div>
                 <div style="margin-top: 10px; font-size: 11px; color: var(--text-dim); margin-bottom: 4px;">
-                    <strong>Технологические апгрейды:</strong>
+                    <strong>科技升级：</strong>
                 </div>
                 <div id="container-upgrades" style="font-size: 11px;">
-                    Скорость конвейера: Tier 1 | Добыча: Tier 1 | Обработка: Tier 1
+                    传送带速度：1 级 | 开采：1 级 | 加工：1 级
                 </div>
             </div>
         </div>
@@ -617,8 +617,8 @@ MONITOR_HTML = """<!DOCTYPE html>
     <!-- Bottom Cockpit Section: Interactive Chat and Full Persistent History -->
     <div class="bottom-section">
         <div class="tabs-header">
-            <button class="tab-btn active" id="tab-btn-chat" onclick="switchTab('chat')">Интерактивный диалог с ИИ</button>
-            <button class="tab-btn" id="tab-btn-history" onclick="switchTab('history')">Полная история решений (Persistent History)</button>
+            <button class="tab-btn active" id="tab-btn-chat" onclick="switchTab('chat')">与 AI 对话</button>
+            <button class="tab-btn" id="tab-btn-history" onclick="switchTab('history')">完整决策历史（Persistent History）</button>
         </div>
 
         <!-- Tab 1: Interactive Chat -->
@@ -626,22 +626,22 @@ MONITOR_HTML = """<!DOCTYPE html>
             <div class="chat-container">
                 <div class="chat-messages" id="chat-messages">
                     <div class="chat-msg ai">
-                        <strong>Shapez AI:</strong> Приветствую, Создатель! Я готов строить фабрику. Вы можете передавать мне любые указания по компактности, симметрии, оптимизации маршрутов или подготовке будущих уровней.
-                        <span class="chat-msg-time">Начало сессии</span>
+                        <strong>Shapez AI:</strong> 你好，创造者！我已准备好建造工厂。你可以下达关于紧凑度、对称性、路线优化或为后续关卡预建基础设施的任何指令。
+                        <span class="chat-msg-time">会话开始</span>
                     </div>
                 </div>
 
                 <div class="chat-suggestions">
-                    <span class="suggestion-pill" onclick="sendQuickChat('Сделай этот завод максимально компактным')">«Сделай этот завод компактнее»</span>
-                    <span class="suggestion-pill" onclick="sendQuickChat('Строй строго симметрично')">«Строй симметрично»</span>
-                    <span class="suggestion-pill" onclick="sendQuickChat('Почему ты выбрал такой маршрут?')">«Почему ты выбрал такой маршрут?»</span>
-                    <span class="suggestion-pill" onclick="sendQuickChat('Оптимизируй узкие места и линии конвейеров')">«Оптимизируй узкие места»</span>
-                    <span class="suggestion-pill" onclick="sendQuickChat('Подготовь инфраструктуру для следующего уровня')">«Подготовь инфраструктуру»</span>
+                    <span class="suggestion-pill" onclick="sendQuickChat('把这个工厂做得尽量紧凑')">「把这个工厂做得紧凑些」</span>
+                    <span class="suggestion-pill" onclick="sendQuickChat('严格对称建造')">「对称建造」</span>
+                    <span class="suggestion-pill" onclick="sendQuickChat('为什么选这条路线？')">「为什么选这条路线？」</span>
+                    <span class="suggestion-pill" onclick="sendQuickChat('优化瓶颈和传送带线路')">「优化瓶颈」</span>
+                    <span class="suggestion-pill" onclick="sendQuickChat('为下一关准备基础设施')">「准备基础设施」</span>
                 </div>
 
                 <div class="chat-input-row">
-                    <input type="text" class="chat-input" id="chat-input" placeholder="Введите указание для Shapez AI (например: 'Сделай фабрику компактнее')..." onkeydown="if(event.key==='Enter') sendChatMessage()">
-                    <button class="btn" style="background: var(--accent-purple); color: #0a0512; font-weight: 700;" onclick="sendChatMessage()">Отправить</button>
+                    <input type="text" class="chat-input" id="chat-input" placeholder="输入给 Shapez AI 的指令（例如：'把工厂做得更紧凑'）…" onkeydown="if(event.key==='Enter') sendChatMessage()">
+                    <button class="btn" style="background: var(--accent-purple); color: #0a0512; font-weight: 700;" onclick="sendChatMessage()">发送</button>
                 </div>
             </div>
         </div>
@@ -649,23 +649,23 @@ MONITOR_HTML = """<!DOCTYPE html>
         <!-- Tab 2: Full Persistent History -->
         <div class="tab-content" id="tab-content-history">
             <div class="history-controls">
-                <input type="text" class="history-search" id="history-search" placeholder="Поиск по истории (цель, решение, ключевое слово)..." oninput="loadHistory()">
+                <input type="text" class="history-search" id="history-search" placeholder="搜索历史（目标、决策、关键词）…" oninput="loadHistory()">
                 <select class="session-select" id="history-level-filter" onchange="loadHistory()">
-                    <option value="0">Все уровни</option>
-                    <option value="1">Уровень 1</option>
-                    <option value="2">Уровень 2</option>
-                    <option value="3">Уровень 3</option>
-                    <option value="4">Уровень 4</option>
+                    <option value="0">全部关卡</option>
+                    <option value="1">第 1 关</option>
+                    <option value="2">第 2 关</option>
+                    <option value="3">第 3 关</option>
+                    <option value="4">第 4 关</option>
                 </select>
                 <select class="session-select" id="history-status-filter" onchange="loadHistory()">
-                    <option value="all">Все статусы</option>
-                    <option value="success">Успешные</option>
-                    <option value="failed">Сбои / Откаты</option>
+                    <option value="all">全部状态</option>
+                    <option value="success">成功</option>
+                    <option value="failed">失败 / 回滚</option>
                 </select>
             </div>
             <div class="history-list" id="history-list">
                 <div style="color: var(--text-muted); font-size: 12px; text-align: center; padding: 20px;">
-                    Загрузка сохраненной истории решений...
+                    正在加载历史决策…
                 </div>
             </div>
         </div>
@@ -696,12 +696,12 @@ MONITOR_HTML = """<!DOCTYPE html>
                 dot.className = "status-dot paused";
                 stText.textContent = "PAUSED";
                 btnPause.className = "btn btn-pause active";
-                btnPause.textContent = "Возобновить ИИ";
+                btnPause.textContent = "恢复 AI";
             } else {
                 dot.className = "status-dot";
                 stText.textContent = "ACTIVE";
                 btnPause.className = "btn btn-pause";
-                btnPause.textContent = "Приостановить ИИ";
+                btnPause.textContent = "暂停 AI";
             }
 
             const goal = s.goal || {};
@@ -710,7 +710,7 @@ MONITOR_HTML = """<!DOCTYPE html>
             document.getElementById("val-level").textContent = `Lvl ${lvl}: ${shape}`;
             const req = goal.required || 30;
             const del = goal.delivered || 0;
-            document.getElementById("val-progress").textContent = `${del} / ${req} доставлено`;
+            document.getElementById("val-progress").textContent = `已交付 ${del} / ${req}`;
 
             const thr = s.throughput || 0;
             document.getElementById("val-throughput").textContent = `${thr.toFixed(1)} /s`;
@@ -732,7 +732,7 @@ MONITOR_HTML = """<!DOCTYPE html>
                     document.getElementById("txt-cot").textContent = latest.reasoning_content;
                     document.getElementById("badge-cot-len").textContent = `${latest.reasoning_content.length} chars`;
                 } else {
-                    document.getElementById("txt-cot").textContent = "Native reasoning поток пуст (модель выдала прямой ответ).";
+                    document.getElementById("txt-cot").textContent = "原生推理为空（模型直接作答）。";
                     document.getElementById("badge-cot-len").textContent = "0 chars";
                 }
 
@@ -758,7 +758,7 @@ MONITOR_HTML = """<!DOCTYPE html>
                 const chatBox = document.getElementById("chat-messages");
                 chatBox.innerHTML = s.chat_history.map(m => `
                     <div class="chat-msg ${m.sender}">
-                        <strong>${m.sender === 'player' ? 'Создатель (Вы)' : 'Shapez AI'}:</strong> ${escapeHtml(m.text)}
+                        <strong>${m.sender === 'player' ? '创造者（你）' : 'Shapez AI'}:</strong> ${escapeHtml(m.text)}
                         <span class="chat-msg-time">${new Date(m.timestamp * 1000).toLocaleTimeString()}</span>
                     </div>
                 `).join("");
@@ -810,7 +810,7 @@ MONITOR_HTML = """<!DOCTYPE html>
             const chatBox = document.getElementById("chat-messages");
             const tempDiv = document.createElement("div");
             tempDiv.className = "chat-msg player";
-            tempDiv.innerHTML = `<strong>Создатель (Вы):</strong> ${escapeHtml(text)}<span class="chat-msg-time">только что</span>`;
+            tempDiv.innerHTML = `<strong>创造者（你）：</strong> ${escapeHtml(text)}<span class="chat-msg-time">刚刚</span>`;
             chatBox.appendChild(tempDiv);
             chatBox.scrollTop = chatBox.scrollHeight;
 
@@ -860,7 +860,7 @@ MONITOR_HTML = """<!DOCTYPE html>
         function renderHistory(entries) {
             const list = document.getElementById("history-list");
             if (!entries || entries.length === 0) {
-                list.innerHTML = `<div style="color: var(--text-muted); font-size: 12px; text-align: center; padding: 20px;">Записей в истории не найдено.</div>`;
+                list.innerHTML = `<div style="color: var(--text-muted); font-size: 12px; text-align: center; padding: 20px;">没有找到历史记录。</div>`;
                 return;
             }
 
@@ -874,11 +874,11 @@ MONITOR_HTML = """<!DOCTYPE html>
                         <span>${new Date(e.timestamp * 1000).toLocaleString()}</span>
                     </div>
                     <div style="font-size: 12px; color: var(--text-main);">
-                        <strong>Решение:</strong> ${escapeHtml(e.thought)}
+                        <strong>决策：</strong> ${escapeHtml(e.thought)}
                     </div>
                     ${e.reasoning_content ? `
                         <details style="font-size: 11px; color: var(--text-dim); margin-top: 4px;">
-                            <summary style="cursor: pointer; color: var(--accent-purple);">Показать внутренний CoT (<think>)</summary>
+                            <summary style="cursor: pointer; color: var(--accent-purple);">展开内部 CoT（<think>）</summary>
                             <div style="background: #06020a; padding: 6px; border-radius: 4px; font-family: var(--font-mono); margin-top: 4px; white-space: pre-wrap;">${escapeHtml(e.reasoning_content)}</div>
                         </details>
                     ` : ''}

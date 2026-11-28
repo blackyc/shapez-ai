@@ -268,8 +268,8 @@ class FactoryWatchdog:
         try:
             try:
                 await ws_server.call("set_hud_status", {
-                    "status": "Repairing",
-                    "thought": f"Восстановление разрушенного компонента в ({destroyed_tile[0]}, {destroyed_tile[1]})..."
+                    "status": "修复中",
+                    "thought": f"正在修复 ({destroyed_tile[0]}, {destroyed_tile[1]}) 处被破坏的部件…"
                 })
             except Exception:
                 pass
@@ -294,8 +294,8 @@ class FactoryWatchdog:
                         line.status = "operational"
                         try:
                             await ws_server.call("set_hud_status", {
-                                "status": "Operational",
-                                "thought": f"Компонент успешно восстановлен ({exec_ms}мс) в ({destroyed_tile[0]}, {destroyed_tile[1]})!"
+                                "status": "运行中",
+                                "thought": f"({destroyed_tile[0]}, {destroyed_tile[1]}) 处部件已修复（{exec_ms}ms）！"
                             })
                         except Exception:
                             pass
@@ -331,7 +331,7 @@ class FactoryWatchdog:
             return {
                 "success": False,
                 "error": "escalation_limit_reached",
-                "message": f"Линия {line.line_id} не восстанавливается после 3 попыток. Требуется смена стратегии или ручной выбор залежи."
+                "message": f"产线 {line.line_id} 连续 3 次修复失败，需要更换策略或手动选择矿脉。"
             }
 
         async with self._repair_lock:
@@ -341,8 +341,8 @@ class FactoryWatchdog:
 
                 try:
                     await ws_server.call("set_hud_status", {
-                        "status": "Repairing",
-                        "thought": f"Попытка ремонта #{line.repair_attempts}: восстановление связности конвейера..."
+                        "status": "修复中",
+                        "thought": f"第 {line.repair_attempts} 次修复：恢复传送带连通性…"
                     })
                 except Exception:
                     pass

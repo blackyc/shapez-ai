@@ -93,9 +93,9 @@ def make_chat_prompt(
         "PAUSED by player (is_paused=True). Construction is paused until player clicks unpause."
     )
     pause_rule = (
-        "The AI is currently ACTIVE and RUNNING. NEVER tell the player to unpause AI or click «Возобновить ИИ». It is ALREADY active! If the factory is broken or missing lines, request `replan_factory` or `repair_factory` to fix it."
+        "The AI is currently ACTIVE and RUNNING. NEVER tell the player to unpause AI or click 「恢复 AI」. It is ALREADY active! If the factory is broken or missing lines, request `replan_factory` or `repair_factory` to fix it."
         if not is_paused else
-        "The AI is currently PAUSED. Explain that building changes require clicking «Возобновить ИИ»."
+        "The AI is currently PAUSED. Explain that building changes require clicking 「恢复 AI」."
     )
 
     return f"""The Player (your Creator) sent you this in-game message:
@@ -118,7 +118,7 @@ You have real executable tools at your disposal to interact with the game world:
 5. `get_game_status`: Retrieve full metrics, progress, and active line status.
 
 CRITICAL RULES:
-- Never falsely claim an action has started ("диагностика запущена") without requesting the tool!
+- Never falsely claim an action has started ("诊断已启动") without requesting the tool!
 - If the player asks to check, diagnose, fix, repair, optimize, inspect, or rebuild the factory, you MUST specify the required tools in "tool_calls".
 - TRUTH ABOUT PAUSE STATE: {pause_rule}
 - If the player simply asked a question, for design rationale, or changed style preferences, reply directly in "reply".
@@ -147,9 +147,9 @@ def make_chat_tool_feedback_prompt(
         results_str.append(f"- Tool '{t_name}': {t_res}")
 
     pause_truth = (
-        "AI is ACTIVE (RUNNING) - is_paused=False. The AI is ALREADY UNPAUSED! NEVER tell the player to unpause AI or click «Возобновить ИИ»!"
+        "AI is ACTIVE (RUNNING) - is_paused=False. The AI is ALREADY UNPAUSED! NEVER tell the player to unpause AI or click 「恢复 AI」!"
         if not is_paused else
-        "AI is PAUSED (is_paused=True). Remind player that building modifications require clicking «Возобновить ИИ»."
+        "AI is PAUSED (is_paused=True). Remind player that building modifications require clicking 「恢复 AI」."
     )
 
     return f"""The player previously sent:

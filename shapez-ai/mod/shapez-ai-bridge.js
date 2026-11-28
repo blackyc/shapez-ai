@@ -11,7 +11,7 @@ const METADATA = {
     name: "Shapez AI Bridge",
     version: "N-0.3.0",
     id: "shapez-ai-bridge",
-    description: "Автономный высокоскоростной двусторонний мост для ИИ-агента Shapez AI (vN-0.3.0).",
+    description: "Shapez AI 智能体的高速双向游戏桥接模组（vN-0.3.0）。",
     settings: {},
     doesNotAffectSavegame: true,
 };
@@ -37,8 +37,8 @@ class Mod extends shapez.Mod {
         this.currentFps = 60;
         this.frameCount = 0;
         this.lastFpsUpdate = performance.now();
-        this.aiStatus = "PAUSED";
-        this.aiThought = "ИИ в режиме ожидания. Нажмите [Возобновить ИИ], чтобы начать.";
+        this.aiStatus = "已暂停";
+        this.aiThought = "AI 待命中。点击 [恢复 AI] 开始接管。";
 
         const loopFps = () => {
             this.frameCount++;
@@ -72,7 +72,7 @@ class Mod extends shapez.Mod {
             this.ensureHud();
             if (state.constructor.name === "MainMenuState") {
                 this.currentRoot = null;
-                this.updateHud("MainMenu", "В главном меню");
+                this.updateHud("主菜单", "主菜单中");
             }
         });
 
@@ -99,7 +99,7 @@ class Mod extends shapez.Mod {
 
         this.ws.onopen = () => {
             this.isConnected = true;
-            this.updateHud("Connected", "Связь с оркестратором установлена");
+            this.updateHud("已连接", "已连接编排器");
             this.sendEvent("bridge:connected", { version: METADATA.version });
 
             // Если игра уже активна, шлем срез
@@ -119,7 +119,7 @@ class Mod extends shapez.Mod {
 
         this.ws.onclose = () => {
             this.isConnected = false;
-            this.updateHud("Disconnected", "Связь потеряна. Переподключение...");
+            this.updateHud("未连接", "连接断开，正在重连…");
             this.scheduleReconnect();
         };
 
@@ -234,7 +234,7 @@ class Mod extends shapez.Mod {
                 case "set_ai_paused": {
                     this.isAiPaused = !!(params && params.paused);
                     this.updatePauseButton();
-                    this.updateHud(this.isAiPaused ? "PAUSED" : "Operating", this.isAiPaused ? "ИИ приостановлен пользователем" : "ИИ активен");
+                    this.updateHud(this.isAiPaused ? "已暂停" : "运行中", this.isAiPaused ? "AI 已被玩家暂停" : "AI 运行中");
                     this.sendRpcResponse(id, { success: true, isPaused: this.isAiPaused });
                     break;
                 }
@@ -459,7 +459,7 @@ class Mod extends shapez.Mod {
     onGameStarted(root) {
         this.currentRoot = root;
         this.worldRevision = 1;
-        this.updateHud("InGame", "Мир загружен. Ожидание команд ИИ.");
+        this.updateHud("游戏中", "世界已载入，等待 AI 指令。");
 
         // Подписка на уничтожение сущностей
         root.signals.entityDestroyed.add(entity => {
@@ -546,7 +546,7 @@ class Mod extends shapez.Mod {
             worldRevision: this.worldRevision,
         });
 
-        this.updateHud("Intervention", `Обнаружено ручное удаление: ${buildingId} в (${origin.x}, ${origin.y})`);
+        this.updateHud("已介入", `检测到手动删除：${buildingId} @ (${origin.x}, ${origin.y})`);
     }
 
     /* ------------------------------------------------------------------ */
@@ -839,7 +839,7 @@ class Mod extends shapez.Mod {
 
         const execMs = Math.round((performance.now() - t0) * 100) / 100;
         this.worldRevision++;
-        this.updateHud("Operating", `Успешно возведено ${placed.length} объектов (${execMs}мс). Ревизия: ${this.worldRevision}`);
+        this.updateHud("Operating", `已建成 ${placed.length} 个部件（${execMs}ms），版本 ${this.worldRevision}`);
         return {
             success: true,
             placedCount: placed.length,
@@ -906,7 +906,7 @@ class Mod extends shapez.Mod {
                 border-radius: 10px;
                 padding: 7px 16px;
                 color: #e0aaff;
-                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Helvetica Neue", sans-serif;
                 font-size: 13px;
                 z-index: 9999999;
                 pointer-events: auto;
@@ -1139,7 +1139,7 @@ class Mod extends shapez.Mod {
         const btn = document.getElementById("shapez-ai-collapse-btn");
         if (btn) {
             btn.textContent = isCollapsed ? "□" : "─";
-            btn.title = isCollapsed ? "Развернуть HUD" : "Свернуть HUD";
+            btn.title = isCollapsed ? "展开 HUD" : "收起 HUD";
         }
         try {
             localStorage.setItem("shapez_ai_hud_collapsed", isCollapsed ? "true" : "false");
@@ -1151,14 +1151,14 @@ class Mod extends shapez.Mod {
         const hud = document.createElement("div");
         hud.id = "shapez-ai-hud";
         hud.innerHTML = `
-            <div class="ai-drag-handle" title="Зажмите и перетащите HUD в любое место экрана">⠿</div>
+            <div class="ai-drag-handle" title="按住可拖动 HUD 到屏幕任意位置">⠿</div>
             <div class="ai-indicator" id="shapez-ai-indicator"></div>
             <div class="ai-title">SHAPEZ AI N-0.3.0</div>
-            <button id="shapez-ai-pause-btn" class="hud-btn paused" title="Управление активностью автономного агента">Возобновить ИИ</button>
-            <div id="shapez-ai-status" class="ai-status-badge">PAUSED</div>
+            <button id="shapez-ai-pause-btn" class="hud-btn paused" title="控制自主智能体的运行状态">恢复 AI</button>
+            <div id="shapez-ai-status" class="ai-status-badge">已暂停</div>
             <div id="shapez-ai-fps" class="ai-fps-badge">-- FPS</div>
-            <div class="ai-thought" id="shapez-ai-thought" title="Текущая мысль ИИ">ИИ в режиме ожидания. Нажмите [Возобновить ИИ], чтобы запустить.</div>
-            <button id="shapez-ai-collapse-btn" class="hud-btn-icon" title="Свернуть HUD">─</button>
+            <div class="ai-thought" id="shapez-ai-thought" title="AI 当前思路">AI 待命中。点击 [恢复 AI] 开始运行。</div>
+            <button id="shapez-ai-collapse-btn" class="hud-btn-icon" title="收起 HUD">─</button>
         `;
         document.body.appendChild(hud);
 
@@ -1198,7 +1198,7 @@ class Mod extends shapez.Mod {
                     const btn = document.getElementById("shapez-ai-collapse-btn");
                     if (btn) {
                         btn.textContent = "□";
-                        btn.title = "Развернуть HUD";
+                        btn.title = "展开 HUD";
                     }
                 }
             } catch (e) {}
@@ -1211,9 +1211,9 @@ class Mod extends shapez.Mod {
         this.isAiPaused = !this.isAiPaused;
         this.updatePauseButton();
         if (this.isAiPaused) {
-            this.updateHud("PAUSED", "ИИ приостановлен пользователем");
+            this.updateHud("已暂停", "AI 已被玩家暂停");
         } else {
-            this.updateHud("Operating", "Возобновление работы ИИ...");
+            this.updateHud("运行中", "AI 恢复运行…");
         }
         this.sendEvent("event:pause_toggle", { paused: this.isAiPaused });
     }
@@ -1223,10 +1223,10 @@ class Mod extends shapez.Mod {
         if (!btn) return;
         if (this.isAiPaused) {
             btn.className = "hud-btn paused";
-            btn.textContent = "Возобновить ИИ";
+            btn.textContent = "恢复 AI";
         } else {
             btn.className = "hud-btn";
-            btn.textContent = "Приостановить ИИ";
+            btn.textContent = "暂停 AI";
         }
     }
 
