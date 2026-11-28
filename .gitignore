@@ -54,3 +54,10 @@ scratch/
 Thumbs.db
 .vscode/
 .idea/
+
+# 6. Runtime session state (machine-specific, regenerated on start)
+shapez-ai/python/data/sessions/*.json
+shapez-ai/python/data/history.db*
+
+# 7. Local agent workspace (private notes / caches)
+.workbuddy/
