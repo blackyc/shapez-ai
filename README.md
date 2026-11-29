@@ -10,6 +10,25 @@
 
 ---
 
+## Fork notes / 本仓库改动
+
+本仓库 fork 自 [`QXIKmIJ/shapez-ai`](https://github.com/QXIKmIJ/shapez-ai)（Apache-2.0，原作者 QXIK_mIJ）。
+以下内容为本 fork 新增或改动，上游代码与许可保持不变：
+
+- **界面汉化**：游戏内 HUD、编排器提示、监控面板、LLM 提示词全部中文化（`feat(i18n)`）。
+- **设计知识库**（新增）：`knowledge/` — 设计元数据 + 可执行布局 + 校验/预览/部署工具，见
+  [`knowledge/README.md`](knowledge/README.md) 与 [`docs/shapez_design_knowledge_architecture.md`](docs/shapez_design_knowledge_architecture.md)。
+- **工具链**（新增）：`tools/` — `validate_knowledge.py` / `render_layout.py` / `apply_design.py` /
+  `build_index.py` / `new_design.py`，以及单元测试 `python -m unittest discover -s tools/tests`。
+- **Agent 规范**：`docs/shapez_ai_agent_playbook.md`。
+- **安全性**：移除"拥挤时清空全图"的破坏性兜底；写入类 RPC 在暂停状态下默认拒绝；
+  知识库部署增加状态/版本/解锁/升级门禁。
+
+> 目录结构在原有基础上新增 `knowledge/`、`tools/`、`docs/`；原有 `shapez-ai/mod`、`shapez-ai/python`
+> 仍是运行时主体。
+
+---
+
 ## Ключевые возможности
 
 - **Автономный замкнутый цикл (Closed-Loop Autonomous Cycle):**
@@ -86,7 +105,7 @@ flowchart TD
 ### 1. Клонирование репозитория
 
 ```bash
-git clone https://github.com/QXIKmIJ/shapez-ai.git
+git clone https://github.com/blackyc/shapez-ai.git
 cd shapez-ai
 ```
 
@@ -145,6 +164,11 @@ Shapez AI содержит встроенный MCP-сервер `shapez-ai/pyth
 - `plan_and_build` — Расчет и синхронное возведение производственной линии целевой фигуры.
 - `inspect_tile` — Инспекция отдельной клетки координатной сетки (здание, поворот, параметры ресурса).
 - `eval_code` — Выполнение инструкций в контексте запущенного игрового процесса.
+- `search_designs` — Поиск локальных структурированных проектов (категория / здание / статус / габарит / текст).
+- `get_design` — Метаданные + `layout.json` + источник и статус проверки.
+- `validate_design` — Статическая проверка схемы, границ, пересечений, пар туннелей и портов.
+- `render_design` — SVG-превью раскладки.
+- `apply_design` — Раскладка → сущности → preflight → атомарная партия → проверка (с гейтами deploy-policy).
 
 ---
 
