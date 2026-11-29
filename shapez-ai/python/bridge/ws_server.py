@@ -77,13 +77,15 @@ class ShapezBridgeServer:
                     logger.warning(f"WS error: {ws.exception()}")
         finally:
             logger.warning("Game Bridge client disconnected")
-            self.active_ws = None
-            self.is_connected.clear()
-            # Fail all pending futures
-            for fut in self.pending_requests.values():
-                if not fut.done():
-                    fut.set_exception(ConnectionResetError("Game disconnected"))
-            self.pending_requests.clear()
+            # Only tear down state if this handler still owns the active socket;
+            # a fast reconnect can install a new ws before the old handler exits.
+            if self.active_ws is ws:
+                self.active_ws = None
+                self.is_connected.clear()
+                for fut in self.pending_requests.values():
+                    if not fut.done():
+                        fut.set_exception(ConnectionResetError("Game disconnected"))
+                self.pending_requests.clear()
 
         return ws
 
@@ -124,12 +126,19 @@ class ShapezBridgeServer:
         fut = asyncio.get_running_loop().create_future()
         self.pending_requests[req_id] = fut
 
-        await self.active_ws.send_str(json.dumps(payload))
         try:
+            await self.active_ws.send_str(json.dumps(payload))
             return await asyncio.wait_for(fut, timeout=timeout)
         except asyncio.TimeoutError:
-            self.pending_requests.pop(req_id, None)
             raise TimeoutError(f"RPC call '{action}' timed out after {timeout}s")
+        except asyncio.CancelledError:
+            raise
+        finally:
+            # Always drop the slot: send failures, timeouts and cancellation must
+            # not leak futures into pending_requests.
+            pending = self.pending_requests.pop(req_id, None)
+            if pending is not None and not pending.done():
+                pending.cancel()
 
     async def _handle_http_status(self, request):
         return web.json_response({

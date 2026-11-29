@@ -934,28 +934,15 @@ class ShapezAiOrchestrator:
                         "接入枢纽并监控交付速率"
                     ]
 
-                # Fallback: if routing was blocked by obsolete factory entities, clear corridors and retry
+                # Routing failed on a crowded map: never wipe the world.
+                # Only entities registered to this session (i.e. built by the AI) may
+                # ever be deleted; unknown buildings are treated as player property.
                 if not route_specs and len(obstacles) > 40:
-                    logger.warning("Corridors crowded by legacy factory. Performing autonomous corridor clearance...")
-                    stale_coords = [{"x": ent["x"], "y": ent["y"]} for ent in state_data.get("entities", []) if ent.get("building") != "hub"]
-                    if stale_coords:
-                        await self.server.call("delete_batch", {"coords": stale_coords})
-                        obstacles = set()
-                        if req.op_type == "mix_and_paint":
-                            hub_slot, entry_dir = self.router.find_nearest_hub_slot(color1_pos, obstacles=obstacles)
-                            route_specs = self.router.plan_mix_and_paint_line(shape_pos, color1_pos, color2_pos, hub_slot, entry_dir, obstacles)
-                        elif req.op_type == "cut_and_paint":
-                            hub_slot, entry_dir = self.router.find_nearest_hub_slot(color_pos, obstacles=obstacles)
-                            route_specs = self.router.plan_cut_and_paint_line(shape_pos, color_pos, hub_slot, entry_dir, obstacles, keep_half=req.keep_half if req.keep_half is not None else 1, rotation=req.rotation)
-                        elif req.op_type == "paint":
-                            hub_slot, entry_dir = self.router.find_nearest_hub_slot(color_pos, obstacles=obstacles)
-                            route_specs = self.router.plan_painting_line(shape_pos, color_pos, hub_slot, entry_dir, obstacles)
-                        elif req.op_type == "cut":
-                            hub_slot, entry_dir = self.router.find_nearest_hub_slot(patch_pos, obstacles=obstacles)
-                            route_specs = self.router.plan_cutter_and_conveyor(patch_pos, hub_slot, entry_dir, obstacles, keep_half=req.keep_half if req.keep_half is not None else 0, rotation=req.rotation)
-                        else:
-                            hub_slot, entry_dir = self.router.find_nearest_hub_slot(patch_pos, obstacles=obstacles)
-                            route_specs = self.router.plan_miner_and_conveyor(patch_pos, hub_slot, entry_dir, obstacles)
+                    logger.warning(
+                        "Routing blocked by %d entities; refusing global cleanup "
+                        "(player/AI-owned buildings are not distinguishable here).",
+                        len(obstacles),
+                    )
 
                 self.session_mgr.update_short_term_plan(sid, short_plan)
 

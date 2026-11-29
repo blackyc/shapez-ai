@@ -214,13 +214,31 @@ class Mod extends shapez.Mod {
                     this.sendRpcResponse(id, this.executePreflight(params && params.entities));
                     break;
 
-                case "execute_batch":
+                case "execute_batch": {
+                    if (this.isAiPaused && !(params && params.force)) {
+                        this.sendRpcResponse(id, {
+                            success: false,
+                            error: "paused",
+                            reason: "AI is paused; resume before mutating the world"
+                        });
+                        break;
+                    }
                     this.sendRpcResponse(id, this.executeBatch(params && params.entities, params && params.expectedRevision));
                     break;
+                }
 
-                case "delete_batch":
+                case "delete_batch": {
+                    if (this.isAiPaused && !(params && params.force)) {
+                        this.sendRpcResponse(id, {
+                            success: false,
+                            error: "paused",
+                            reason: "AI is paused; resume before mutating the world"
+                        });
+                        break;
+                    }
                     this.sendRpcResponse(id, this.deleteBatch(params && params.coords));
                     break;
+                }
 
                 case "set_hud_status":
                     this.updateHud(params.status || this.aiStatus, params.thought || this.aiThought);
@@ -279,6 +297,14 @@ class Mod extends shapez.Mod {
                 }
 
                 case "try_unlock_upgrade": {
+                    if (this.isAiPaused && !(params && params.force)) {
+                        this.sendRpcResponse(id, {
+                            success: false,
+                            error: "paused",
+                            reason: "AI is paused; resume before buying upgrades"
+                        });
+                        break;
+                    }
                     const root = this.currentRoot;
                     if (!root || !root.gameInitialized || !root.hubGoals) {
                         this.sendRpcResponse(id, { success: false, reason: "Game not initialized" });
