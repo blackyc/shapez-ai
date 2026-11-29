@@ -49,42 +49,22 @@
 
 > 之前按 3×3 估算 Stacker 是错的；实际只有 2×1，编码截图时以这张表为准。
 
-## 隧道（未标定，禁止自动部署）
+## 隧道（已标定 1.5.6，默认仍不自动部署）
 
-实测（2026-11-29）：`underground_belt` 的组件是
-`UndergroundBelt { mode, tier, cachedLinkedEntity{distance}, ... }`。
+实测（2026-11-29，成对放置 + 读组件）：
 
-- 放一对 `underground_belt`（(40,44) rotation 0 与 (40,48) rotation 180，间距 4）后，
-  入口侧 `mode="sender"`、`tier=0`，但 `cachedLinkedEntity.distance = 0` —— **没有连上**。
-- 说明：配对条件不只是"距离 ≤ 5"，还和朝向/输入输出方向有关，当前未解。
-- 因此 `deployment_policy` 默认拒绝任何含 tunnel 的布局；
-  想试必须显式 `--allow-tunnels`，并接受"可能放歪"的后果。
-- 后续标定步骤：成对放置 → 读 `cachedLinkedEntity` 的 entity/distance → 记下可行朝向组合。
+| 观察 | 结论 |
+|---|---|
+| `rotationVariant = 0` | **sender / 入口** |
+| `rotationVariant = 1` | **receiver / 出口** |
+| 两端 `rotation` 相同且在同一轴线上 | 连接成功（`cachedLinkedEntity.distance = 3`，间距 4 格） |
+| 两端 `rotation` 不同（如 0/180、90/270） | 不连接 |
+| 入口的 `rotation` 指向出口 | 才连接；反向（背对）不连接 |
 
-## 加工机制（规划时必须考虑）
+所以布局里的映射是：`role=entrance → rotationVariant 0`、`role=exit → rotationVariant 1`，
+两端 **rotation 必须一致**，出口放在入口 rotation 指向的方向上，间距 ≤ 6 格（实测 4 格可用，`distance` 报 3）。
 
-- **Cutter** 固定沿一个轴切两半，旋转建筑不改变切割轴；对半片再切只会得到"自身 + 空"。
-- **Quad Cutter** 才能一次切出单象限，对应 `cutter` 的 `quad` 变体（第 16 关解锁）。
-- **Painter** 给输入形状所有存在的象限上色；要"部分象限不同色"，必须先切再染，再用 Stacker 合片。
-- **Stacker** 最多 4 层；输入顺序决定层序，超过 4 层会丢失。
-- 未使用的 Cutter 输出必须接 Trash，否则上游堵塞。
+校验器现在会检查：配对共享同一 rotation、在同一条轴线、跨度、以及每个 tunnel 恰好属于一个 pair。
 
-## 基础速率（同档位，Wiki 参考值）
-
-| 建筑 | items/s | 满一条基础带（2/s）需要 |
-|---|---|---|
-| Belt | 2 | 1 |
-| Extractor | 0.4 | 5 |
-| Cutter | 0.5 | 4 |
-| Rotator | 2 | 1 |
-| Painter | ~0.333 | ~6 |
-| Color Mixer | 0.4 | 5 |
-| Stacker | 0.25 | 8 |
-
-升级倍率会整体缩放，实际值必须读 `get_upgrades` 后重算。
-
-## 状态声明规则
-
-- `layout.status=encoded` ⇒ 必须存在 `layout.json` 且通过校验。
-- `verification.status=encoded_unverified` ⇒ 布局已编码但未实测。
-- `verification.status=tested` ⇒ 必须有 `tested_game_version` 与 `test_date`，`test_notes` 写明锚点、朝向、吞吐。
+> 仍未验证：Tier 2 隧道、最大可用间距的精确上界、实际物品流。
+> 因此 `deployment_policy` 默认拒绝含 tunnel 的布局，需显式 `--allow-tunnels`。

@@ -145,6 +145,47 @@ class FootprintTests(unittest.TestCase):
         self.assertTrue(any("overlaps" in e for e in errors), errors)
 
 
+class TunnelTests(unittest.TestCase):
+    def _layout(self, a_rot=0, b_rot=0, a=(0, 0), b=(0, 4)):
+        return {
+            "layout_schema_version": "1.0",
+            "coordinate_system": "integer-grid-top-left-y-down",
+            "size": {"width": 10, "height": 10},
+            "objects": [
+                {"id": "t0", "kind": "tunnel", "x": a[0], "y": a[1], "rotation": a_rot, "role": "entrance"},
+                {"id": "t1", "kind": "tunnel", "x": b[0], "y": b[1], "rotation": b_rot, "role": "exit"},
+            ],
+            "tunnel_pairs": [{"entrance": "t0", "exit": "t1"}],
+            "ports": {"inputs": [], "outputs": []},
+        }
+
+    def test_entrance_and_exit_map_to_rotation_variants(self):
+        plan = kb.layout_to_entities(self._layout())
+        rvs = [e["rotationVariant"] for e in plan["entities"]]
+        self.assertEqual(rvs, [0, 1])
+
+    def test_pair_must_share_rotation(self):
+        errors = kb._validate_layout(self._layout(a_rot=0, b_rot=180), 10, 10, [])
+        self.assertTrue(any("share one rotation" in e for e in errors), errors)
+
+    def test_pair_must_follow_axis(self):
+        errors = kb._validate_layout(self._layout(a=(0, 0), b=(2, 3)), 10, 10, [])
+        self.assertTrue(any("vertical axis" in e for e in errors), errors)
+
+    def test_unpaired_tunnel_is_rejected(self):
+        layout = self._layout()
+        layout["objects"].append(
+            {"id": "t2", "kind": "tunnel", "x": 5, "y": 5, "rotation": 90, "role": "entrance"}
+        )
+        errors = kb._validate_layout(layout, 10, 10, [])
+        self.assertTrue(any("exactly one pair" in e for e in errors), errors)
+
+    def test_long_span_warns(self):
+        warnings = []
+        kb._validate_layout(self._layout(a=(0, 0), b=(0, 8)), 10, 10, warnings)
+        self.assertTrue(any("spans" in w for w in warnings), warnings)
+
+
 class PathSafetyTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())

@@ -296,6 +296,32 @@ def _validate_layout(layout: Dict[str, Any], fw: Any, fh: Any, warnings: List[st
         else:
             errors.append(f"layout.json: object '{oid}' has unknown kind {kind!r}")
 
+    objects_by_id = {o.get("id"): o for o in (layout.get("objects") or [])}
+    paired: Dict[str, int] = {}
+    for pair in layout.get("tunnel_pairs") or []:
+        a, b = pair.get("entrance"), pair.get("exit")
+        for tid in (a, b):
+            paired[tid] = paired.get(tid, 0) + 1
+        oa, ob = objects_by_id.get(a), objects_by_id.get(b)
+        if oa and ob:
+            if oa.get("rotation") != ob.get("rotation"):
+                errors.append(
+                    f"layout.json: tunnel pair {a}/{b} must share one rotation "
+                    f"({oa.get('rotation')} vs {ob.get('rotation')})"
+                )
+            rot = oa.get("rotation")
+            dx = ob["x"] - oa["x"]
+            dy = ob["y"] - oa["y"]
+            if rot in (0, 180) and dx != 0:
+                errors.append(f"layout.json: tunnel pair {a}/{b} is not on a vertical axis")
+            if rot in (90, 270) and dy != 0:
+                errors.append(f"layout.json: tunnel pair {a}/{b} is not on a horizontal axis")
+            span = abs(dx) + abs(dy)
+            if span < 1:
+                errors.append(f"layout.json: tunnel pair {a}/{b} occupies the same tile")
+            elif span > 6:
+                warnings.append(f"layout.json: tunnel pair {a}/{b} spans {span} tiles (tier 1 max is ~6)")
+
     for pair in layout.get("tunnel_pairs") or []:
         a, b = pair.get("entrance"), pair.get("exit")
         if a not in ids_by_tunnel:
@@ -306,6 +332,10 @@ def _validate_layout(layout: Dict[str, Any], fw: Any, fh: Any, warnings: List[st
             errors.append(f"layout.json: tunnel_pairs exit '{b}' not found")
         elif ids_by_tunnel[b] != "exit":
             errors.append(f"layout.json: '{b}' is declared as {ids_by_tunnel[b]}, not exit")
+
+    for tid in ids_by_tunnel:
+        if paired.get(tid, 0) != 1:
+            errors.append(f"layout.json: tunnel '{tid}' must appear in exactly one pair (found {paired.get(tid, 0)})")
 
     for role in ("inputs", "outputs"):
         for port in (layout.get("ports") or {}).get(role, []):
@@ -588,16 +618,17 @@ def layout_to_entities(
                 "layer": "regular",
             })
         elif kind == "tunnel":
-            warnings.append(
-                f"tunnel '{obj.get('id')}' mapped to underground_belt with rotation {rot}; "
-                "tier/variant mapping is NOT calibrated yet"
-            )
+            # measured 2026-11-29: rotationVariant 0 = sender/entrance, 1 = receiver/exit;
+            # both ends share the same rotation and must sit on the same axis.
+            rv = 0 if obj.get("role") == "entrance" else 1
+            if int(obj.get("tier", 1)) != 1:
+                warnings.append(f"tunnel '{obj.get('id')}' tier {obj.get('tier')} is unverified; emitted as tier 1")
             entities.append({
                 "building": "underground_belt",
                 "x": gx, "y": gy,
                 "rotation": rot,
                 "originalRotation": rot,
-                "rotationVariant": max(0, int(obj.get("tier", 1)) - 1),
+                "rotationVariant": rv,
                 "variant": "default",
                 "layer": "regular",
             })
