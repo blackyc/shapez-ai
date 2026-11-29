@@ -40,6 +40,31 @@ ROTATION_TO_DIRECTION = {v: k for k, v in DIRECTION_TO_ROTATION.items()}
 # Belt variant names used by the in-game bridge
 BELT_SHAPE_TO_VARIANT = {"straight": 0, "left": 1, "right": 2}
 
+CATALOG_FILE = KB_ROOT / "schema" / "building_catalog.json"
+_catalog_cache: Optional[Dict[str, Any]] = None
+
+
+def building_catalog() -> Dict[str, Any]:
+    """Measured building footprints for the supported game version."""
+    global _catalog_cache
+    if _catalog_cache is None:
+        try:
+            _catalog_cache = _read_json(CATALOG_FILE)
+        except (OSError, ValueError):
+            _catalog_cache = {"buildings": {}}
+    return _catalog_cache
+
+
+def footprint_for(building: str, variant: str = "default", rotation: int = 0) -> Tuple[int, int]:
+    """Return (width, height) of a building at a rotation; unknown ids fall back to 1x1."""
+    entry = (building_catalog().get("buildings") or {}).get(building) or {}
+    dims = (entry.get("variants") or {}).get(variant) or entry.get("footprint") or [1, 1]
+    w, h = int(dims[0]), int(dims[1])
+    if rotation % 180 == 90:
+        w, h = h, w
+    return w, h
+
+
 # Building ids observed in shapez 1.5.6 (mod `unlockedBuildings` snapshot).
 KNOWN_BUILDINGS = {
     "belt", "balancer", "underground_belt", "miner", "cutter", "rotater",
@@ -231,10 +256,23 @@ def _validate_layout(layout: Dict[str, Any], fw: Any, fh: Any, warnings: List[st
             continue
         if not (0 <= x < lw and 0 <= y < lh):
             errors.append(f"layout.json: object '{oid}' at ({x},{y}) outside {lw}x{lh}")
-        if (x, y) in occupied:
-            errors.append(f"layout.json: '{oid}' overlaps '{occupied[(x, y)]}' at ({x},{y})")
-        else:
-            occupied[(x, y)] = oid
+
+        variant = obj.get("variant") or "default"
+        rot = obj.get("rotation") or 0
+        bw, bh = (1, 1) if kind in {"conveyor", "tunnel"} else footprint_for(
+            obj.get("building", ""), variant, rot
+        )
+        for cx in range(x, x + bw):
+            for cy in range(y, y + bh):
+                if not (0 <= cx < lw and 0 <= cy < lh):
+                    errors.append(
+                        f"layout.json: object '{oid}' footprint {bw}x{bh} at ({x},{y}) exceeds {lw}x{lh}"
+                    )
+                    break
+                if (cx, cy) in occupied:
+                    errors.append(f"layout.json: '{oid}' overlaps '{occupied[(cx, cy)]}' at ({cx},{cy})")
+                else:
+                    occupied[(cx, cy)] = oid
 
         if kind == "conveyor":
             if obj.get("rotation") not in ROTATION_TO_DIRECTION:
@@ -339,11 +377,18 @@ def render_svg(record: Dict[str, Any]) -> str:
         )
 
     for obj in layout.get("objects") or []:
+        kind = obj.get("kind")
+        if kind == "building":
+            bw, bh = footprint_for(obj.get("building", ""), obj.get("variant") or "default", obj.get("rotation") or 0)
+        else:
+            bw, bh = 1, 1
         x = _PAD + obj["x"] * _CELL
         y = _PAD + 18 + obj["y"] * _CELL
-        kind = obj.get("kind")
         fill = _COLORS.get(kind, "#2b3442")
-        parts.append(f'<rect x="{x + 2}" y="{y + 2}" width="{_CELL - 4}" height="{_CELL - 4}" rx="5" fill="{fill}" stroke="#4a5568"/>')
+        parts.append(
+            f'<rect x="{x + 2}" y="{y + 2}" width="{_CELL * bw - 4}" height="{_CELL * bh - 4}" '
+            f'rx="5" fill="{fill}" stroke="#4a5568"/>'
+        )
 
         if kind == "conveyor":
             cx, cy = x + _CELL / 2, y + _CELL / 2

@@ -109,6 +109,42 @@ class CompareTests(unittest.TestCase):
         self.assertTrue(any(m["field"] == "building" for m in report["mismatched"]))
 
 
+class FootprintTests(unittest.TestCase):
+    def _layout(self, objects, w=4, h=2):
+        return {
+            "layout_schema_version": "1.0",
+            "coordinate_system": "integer-grid-top-left-y-down",
+            "size": {"width": w, "height": h},
+            "objects": objects,
+            "tunnel_pairs": [],
+            "ports": {"inputs": [], "outputs": []},
+        }
+
+    def test_two_wide_cutter_blocks_next_tile(self):
+        layout = self._layout([
+            {"id": "c", "kind": "building", "x": 0, "y": 0, "building": "cutter", "rotation": 0},
+            {"id": "b", "kind": "conveyor", "x": 1, "y": 0, "rotation": 90, "shape": "straight"},
+        ])
+        errors = kb._validate_layout(layout, 4, 2, [])
+        self.assertTrue(any("overlaps" in e for e in errors), errors)
+
+    def test_two_wide_cutter_leaves_tile_2_free(self):
+        layout = self._layout([
+            {"id": "c", "kind": "building", "x": 0, "y": 0, "building": "cutter", "rotation": 0},
+            {"id": "b", "kind": "conveyor", "x": 2, "y": 0, "rotation": 90, "shape": "straight"},
+        ])
+        self.assertEqual(kb._validate_layout(layout, 4, 2, []), [])
+
+    def test_rotated_double_painter_swaps_footprint(self):
+        layout = self._layout([
+            {"id": "p", "kind": "building", "x": 0, "y": 0, "building": "painter",
+             "variant": "double", "rotation": 90},
+            {"id": "b", "kind": "conveyor", "x": 0, "y": 1, "rotation": 90, "shape": "straight"},
+        ], w=3, h=3)
+        errors = kb._validate_layout(layout, 3, 3, [])
+        self.assertTrue(any("overlaps" in e for e in errors), errors)
+
+
 class PathSafetyTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())

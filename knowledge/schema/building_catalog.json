@@ -1,0 +1,32 @@
+{
+  "catalog_version": "1.0",
+  "game_version": "1.5.6",
+  "measured_at": "2026-11-29",
+  "source": "in-game shapez.gMetaBuildingRegistry.getDimensions(variant), read through the bridge eval_code RPC",
+  "notes": [
+    "footprint is [width, height] at rotation 0; swap for 90/270",
+    "stacker/mixer ignore the variant argument in 1.5.6",
+    "cutter quad is 4x1, painter quad is 4x1, painter double is 2x2"
+  ],
+  "buildings": {
+    "belt": { "footprint": [1, 1], "variants": { "default": [1, 1] } },
+    "miner": { "footprint": [1, 1], "variants": { "default": [1, 1] } },
+    "rotater": { "footprint": [1, 1], "variants": { "default": [1, 1] } },
+    "trash": { "footprint": [1, 1], "variants": { "default": [1, 1] } },
+    "underground_belt": { "footprint": [1, 1], "variants": { "default": [1, 1] } },
+    "stacker": { "footprint": [2, 1], "variants": { "default": [2, 1] } },
+    "mixer": { "footprint": [2, 1], "variants": { "default": [2, 1] } },
+    "balancer": {
+      "footprint": [2, 1],
+      "variants": { "default": [2, 1], "merger": [1, 1], "splitter": [1, 1] }
+    },
+    "cutter": {
+      "footprint": [2, 1],
+      "variants": { "default": [2, 1], "quad": [4, 1] }
+    },
+    "painter": {
+      "footprint": [2, 1],
+      "variants": { "default": [2, 1], "double": [2, 2], "quad": [4, 1] }
+    }
+  }
+}

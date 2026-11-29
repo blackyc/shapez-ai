@@ -24,10 +24,22 @@
   },
   "ports": {
     "inputs": [
-      { "role": "input", "item": "any", "x": 0, "y": 0, "direction": "east" }
+      {
+        "role": "input",
+        "item": "any",
+        "x": 0,
+        "y": 0,
+        "direction": "east"
+      }
     ],
     "outputs": [
-      { "role": "output", "item": "any", "x": 2, "y": 0, "direction": "east" }
+      {
+        "role": "output",
+        "item": "any",
+        "x": 2,
+        "y": 0,
+        "direction": "east"
+      }
     ]
   },
   "layout": {
@@ -53,12 +65,14 @@
     "reference_images": []
   },
   "verification": {
-    "status": "encoded_unverified",
-    "tested_game_version": null,
+    "status": "tested",
+    "tested_game_version": "1.5.6",
     "tested_upgrade_tiers": {},
-    "test_date": null,
+    "test_date": "2026-11-29",
     "test_notes": [
-      "used to validate the tooling; do not treat as a human design reference"
+      "deployed at anchor (-34,34) via preflight + execute_batch; 3 belts reported rotation 90 / rotationVariant 0",
+      "rolled back with delete_batch; get_game_state showed zero leftovers",
+      "sanity fixture only; not a human design"
     ]
   }
 }

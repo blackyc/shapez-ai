@@ -9,7 +9,7 @@
       "category": [
         "routing"
       ],
-      "status": "encoded_unverified",
+      "status": "tested",
       "layout_status": "encoded",
       "footprint": {
         "width": 3,
@@ -22,7 +22,7 @@
       "minimum_upgrade_tiers": {},
       "path": "designs/routing/straight-belt-1x3",
       "hashes": {
-        "design.json": "7b6cdeb3dfd87a250e9c2685e6ae025b11c1a0f65d4e7f3c659a84f4ce5fe3f5",
+        "design.json": "1b631c3389e21fd2fdd805db9ada0e56aee88352c262a306ffcaa19cefbf7785",
         "layout.json": "84abfb670dc5bff6b7deeaa791abc580a5534b434de0751801558fbf3c7a9d64"
       }
     }

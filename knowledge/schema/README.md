@@ -33,14 +33,33 @@
 
 未在此列表的建筑 id 会被校验器标为 warning，不阻断。
 
-## 隧道
+## 建筑占格（1.5.6 实测）
 
-`kind: tunnel` 的对象在适配器里映射为 `underground_belt`，但**入口/出口的配对与 tier 变体尚未在游戏里标定**。
-在标定完成前：
+由 `gMetaBuildingRegistry.getDimensions(variant)` 读出，见 [`building_catalog.json`](building_catalog.json)。
+校验器与 SVG 预览都按这张表展开占格；90°/270° 时宽高互换。
 
-- 包含隧道的设计最高只能标 `encoded_unverified`；
-- `apply_design` 会对每个隧道输出 warning；
-- 标定步骤：同一批里放 1 对入口/出口 → `inspect_tile` 读回朝向与连接 → 记录到本文件。
+| 建筑 | 默认 | 其他变体 |
+|---|---|---|
+| belt / miner / rotater / trash / underground_belt | 1×1 | — |
+| stacker | 2×1 | — |
+| mixer | 2×1 | — |
+| balancer | 2×1 | merger 1×1、splitter 1×1 |
+| cutter | 2×1 | quad 4×1 |
+| painter | 2×1 | double 2×2、quad 4×1 |
+
+> 之前按 3×3 估算 Stacker 是错的；实际只有 2×1，编码截图时以这张表为准。
+
+## 隧道（未标定，禁止自动部署）
+
+实测（2026-11-29）：`underground_belt` 的组件是
+`UndergroundBelt { mode, tier, cachedLinkedEntity{distance}, ... }`。
+
+- 放一对 `underground_belt`（(40,44) rotation 0 与 (40,48) rotation 180，间距 4）后，
+  入口侧 `mode="sender"`、`tier=0`，但 `cachedLinkedEntity.distance = 0` —— **没有连上**。
+- 说明：配对条件不只是"距离 ≤ 5"，还和朝向/输入输出方向有关，当前未解。
+- 因此 `deployment_policy` 默认拒绝任何含 tunnel 的布局；
+  想试必须显式 `--allow-tunnels`，并接受"可能放歪"的后果。
+- 后续标定步骤：成对放置 → 读 `cachedLinkedEntity` 的 entity/distance → 记下可行朝向组合。
 
 ## 加工机制（规划时必须考虑）
 
