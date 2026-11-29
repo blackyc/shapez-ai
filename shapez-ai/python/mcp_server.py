@@ -78,6 +78,133 @@ def eval_code(code: str, session_id: str = "session_primary") -> Dict[str, Any]:
         "session_id": session_id
     })
 
+# --------------------------------------------------------------------------- #
+# Knowledge base tools (local files, no game connection required)
+# --------------------------------------------------------------------------- #
+
+import sys
+from pathlib import Path
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT / "tools") not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT / "tools"))
+
+try:
+    import kb as _kb
+except Exception as _kb_err:  # pragma: no cover - surfaced through tool errors
+    _kb = None
+    _KB_IMPORT_ERROR = str(_kb_err)
+else:
+    _KB_IMPORT_ERROR = ""
+
+
+def _require_kb() -> Optional[Dict[str, Any]]:
+    if _kb is None:
+        return {"error": f"knowledge base unavailable: {_KB_IMPORT_ERROR}", "success": False}
+    return None
+
+
+@server.tool()
+def search_designs(
+    category: str = "",
+    building: str = "",
+    status: str = "",
+    max_width: int = 0,
+    max_height: int = 0,
+) -> List[Dict[str, Any]]:
+    """Search the local design knowledge base by category, building, verification status or footprint."""
+    err = _require_kb()
+    if err:
+        return [err]
+    return _kb.search(category, building, status, max_width, max_height)
+
+
+@server.tool()
+def get_design(design_id: str) -> Dict[str, Any]:
+    """Return a design's metadata, structured layout and source/verification info."""
+    err = _require_kb()
+    if err:
+        return err
+    record = _kb.find_design(design_id)
+    if record is None:
+        return {"error": f"design '{design_id}' not found", "success": False}
+    design = record["design"]
+    return {
+        "design": design,
+        "layout": record["layout"],
+        "path": record["dir"].relative_to(_kb.KB_ROOT).as_posix(),
+        "executable": bool(record["layout"]) and design.get("verification", {}).get("status") in {"tested", "encoded_unverified"},
+    }
+
+
+@server.tool()
+def validate_design(design_id: str) -> Dict[str, Any]:
+    """Statically validate a design record (schema, bounds, overlaps, tunnel pairs, ports, status claims)."""
+    err = _require_kb()
+    if err:
+        return err
+    record = _kb.find_design(design_id)
+    if record is None:
+        return {"error": f"design '{design_id}' not found", "success": False}
+    result = _kb.validate_record(record)
+    return {"design": design_id, "ok": not result["errors"], **result}
+
+
+@server.tool()
+def render_design(design_id: str) -> Dict[str, Any]:
+    """Render a design layout into an SVG preview (returned as text, no file written)."""
+    err = _require_kb()
+    if err:
+        return err
+    record = _kb.find_design(design_id)
+    if record is None:
+        return {"error": f"design '{design_id}' not found", "success": False}
+    if record["layout"] is None:
+        return {"error": "design has no layout.json", "success": False}
+    return {"design": design_id, "svg": _kb.render_svg(record)}
+
+
+@server.tool()
+def apply_design(
+    design_id: str,
+    anchor_x: int,
+    anchor_y: int,
+    rotate: int = 0,
+    mirror: bool = False,
+    execute: bool = False,
+) -> Dict[str, Any]:
+    """Convert a knowledge layout into game entities and optionally place it (preflight + atomic batch + verify)."""
+    err = _require_kb()
+    if err:
+        return err
+    record = _kb.find_design(design_id)
+    if record is None or record["layout"] is None:
+        return {"error": f"design '{design_id}' has no executable layout", "success": False}
+
+    plan = _kb.layout_to_entities(record["layout"], anchor_x, anchor_y, rotate, mirror)
+    result: Dict[str, Any] = {
+        "design": design_id,
+        "dry_run": not execute,
+        "entities": plan["entities"],
+        "size": plan["size"],
+        "ports": plan["ports"],
+        "warnings": plan["warnings"],
+    }
+    if not execute:
+        return result
+
+    pre = _http_request("/api/rpc", method="POST", data={"action": "preflight_check", "params": {"entities": plan["entities"]}})
+    if not pre.get("success") or not (pre.get("result") or {}).get("valid"):
+        return {**result, "error": "preflight_failed", "preflight": pre}
+    placed = _http_request("/api/rpc", method="POST", data={"action": "execute_batch", "params": {"entities": plan["entities"]}})
+    if not placed.get("success"):
+        return {**result, "error": "execute_failed", "execute": placed}
+
+    state = _http_request("/api/rpc", method="POST", data={"action": "get_game_state", "params": {}})
+    entities = (state.get("result") or {}).get("entities", [])
+    verify = _kb.compare_area(record["layout"], entities, anchor_x, anchor_y, rotate, mirror)
+    return {**result, "execute": placed, "verify": verify}
+
 if __name__ == "__main__":
     # Run stdio MCP server for agent clients
     server.run()
