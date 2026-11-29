@@ -172,8 +172,14 @@ def apply_design(
     rotate: int = 0,
     mirror: bool = False,
     execute: bool = False,
+    allow_unverified: bool = False,
+    allow_tunnels: bool = False,
 ) -> Dict[str, Any]:
-    """Convert a knowledge layout into game entities and optionally place it (preflight + atomic batch + verify)."""
+    """Convert a knowledge layout into game entities and optionally place it.
+
+    Deployment is gated by ``kb.deployment_policy``: verification status, pause
+    state, edition/version, unlocked buildings and upgrade tiers must all pass.
+    """
     err = _require_kb()
     if err:
         return err
@@ -182,6 +188,22 @@ def apply_design(
         return {"error": f"design '{design_id}' has no executable layout", "success": False}
 
     plan = _kb.layout_to_entities(record["layout"], anchor_x, anchor_y, rotate, mirror)
+
+    runtime: Dict[str, Any] = {"edition": "shapez-classic"}
+    paused = _http_request("/api/rpc", method="POST", data={"action": "get_ai_paused", "params": {}})
+    runtime["paused"] = bool((paused.get("result") or {}).get("isPaused"))
+    state = _http_request("/api/rpc", method="POST", data={"action": "get_game_state", "params": {}})
+    state_result = state.get("result") or {}
+    runtime["unlocked_buildings"] = state_result.get("unlockedBuildings") or []
+    runtime["game_version"] = state_result.get("gameVersion")
+    upgrades = _http_request("/api/rpc", method="POST", data={"action": "get_upgrades", "params": {}})
+    runtime["upgrade_tiers"] = (upgrades.get("result") or {}).get("currentLevels") or {}
+
+    policy = _kb.deployment_policy(
+        record, runtime,
+        allow_unverified=allow_unverified,
+        allow_tunnels=allow_tunnels,
+    )
     result: Dict[str, Any] = {
         "design": design_id,
         "dry_run": not execute,
@@ -189,9 +211,12 @@ def apply_design(
         "size": plan["size"],
         "ports": plan["ports"],
         "warnings": plan["warnings"],
+        "policy": {**policy, "runtime": runtime},
     }
     if not execute:
         return result
+    if not policy["allowed"]:
+        return {**result, "error": "deployment_blocked"}
 
     pre = _http_request("/api/rpc", method="POST", data={"action": "preflight_check", "params": {"entities": plan["entities"]}})
     if not pre.get("success") or not (pre.get("result") or {}).get("valid"):

@@ -33,6 +33,29 @@ def rpc(url: str, action: str, params: dict, timeout: float = 15.0) -> dict:
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _fetch_runtime(url: str) -> dict:
+    """Best-effort runtime facts used by the deployment policy."""
+    runtime: dict = {"edition": "shapez-classic"}
+    try:
+        paused = rpc(url, "get_ai_paused", {}, timeout=5.0)
+        runtime["paused"] = bool((paused.get("result") or {}).get("isPaused"))
+    except Exception:
+        runtime["paused"] = None
+    try:
+        state = rpc(url, "get_game_state", {}, timeout=8.0)
+        result = state.get("result") or {}
+        runtime["unlocked_buildings"] = result.get("unlockedBuildings") or []
+        runtime["game_version"] = result.get("gameVersion")
+    except Exception:
+        pass
+    try:
+        up = rpc(url, "get_upgrades", {}, timeout=8.0)
+        runtime["upgrade_tiers"] = (up.get("result") or {}).get("currentLevels") or {}
+    except Exception:
+        pass
+    return runtime
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Apply a knowledge layout to shapez")
     ap.add_argument("design_id")
@@ -40,6 +63,8 @@ def main() -> int:
     ap.add_argument("--rotate", type=int, default=0, choices=[0, 90, 180, 270])
     ap.add_argument("--mirror", action="store_true", help="mirror on the X axis before rotating")
     ap.add_argument("--execute", action="store_true", help="actually place the entities")
+    ap.add_argument("--allow-unverified", action="store_true", help="permit encoded_unverified designs")
+    ap.add_argument("--allow-tunnels", action="store_true", help="permit layouts containing tunnels")
     ap.add_argument("--verify", action="store_true", help="re-read the world after placing")
     ap.add_argument("--url", default=DEFAULT_URL)
     args = ap.parse_args()
@@ -63,9 +88,20 @@ def main() -> int:
         "first": plan["entities"][:2],
     }, ensure_ascii=False, indent=2))
 
+    runtime = _fetch_runtime(args.url)
+    policy = kb.deployment_policy(
+        record, runtime,
+        allow_unverified=args.allow_unverified,
+        allow_tunnels=args.allow_tunnels,
+    )
+    print("policy: " + json.dumps({**policy, "runtime": runtime}, ensure_ascii=False, indent=2))
+
     if not args.execute:
         print("\ndry-run only (add --execute to place)")
         return 0
+    if not policy["allowed"]:
+        print("deployment blocked by policy", file=sys.stderr)
+        return 1
 
     try:
         pre = rpc(args.url, "preflight_check", {"entities": plan["entities"]})

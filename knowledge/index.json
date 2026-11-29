@@ -5,6 +5,7 @@
     {
       "id": "straight-belt-1x3",
       "name": "直线传送带 3 格（基础样品）",
+      "purpose": "最小可验证样品：检验 layout.json → 造物指令 → 游戏内朝向/流动 的完整链路。",
       "category": [
         "routing"
       ],
@@ -17,6 +18,8 @@
       "buildings": [
         "belt"
       ],
+      "unlock_level": 1,
+      "minimum_upgrade_tiers": {},
       "path": "designs/routing/straight-belt-1x3",
       "hashes": {
         "design.json": "7b6cdeb3dfd87a250e9c2685e6ae025b11c1a0f65d4e7f3c659a84f4ce5fe3f5",

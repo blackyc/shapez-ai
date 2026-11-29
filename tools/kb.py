@@ -65,14 +65,30 @@ def iter_design_dirs() -> Iterable[Path]:
         yield design_file.parent
 
 
+def _safe_child(base: Path, rel: str) -> Optional[Path]:
+    """Resolve ``rel`` under ``base`` and refuse anything that escapes it.
+
+    Guards against absolute paths, ``..`` segments and symlink escapes coming from
+    community-supplied design.json files.
+    """
+    if not rel or Path(rel).is_absolute():
+        return None
+    candidate = (base / rel).resolve()
+    try:
+        candidate.relative_to(base.resolve())
+    except ValueError:
+        return None
+    return candidate
+
+
 def load_design(design_dir: Path) -> Dict[str, Any]:
     design = _read_json(design_dir / "design.json")
     layout = None
     layout_path = None
     declared = (design.get("layout") or {}).get("file")
     if declared:
-        candidate = design_dir / declared
-        if candidate.exists():
+        candidate = _safe_child(design_dir, declared)
+        if candidate is not None and candidate.exists():
             layout_path = candidate
             layout = _read_json(candidate)
     return {"dir": design_dir, "design": design, "layout": layout, "layout_path": layout_path}
@@ -149,7 +165,10 @@ def validate_record(record: Dict[str, Any]) -> Dict[str, List[str]]:
 
     assets = design.get("assets") or {}
     for rel in assets.get("reference_images") or []:
-        if not (design_dir / rel).exists():
+        asset_path = _safe_child(design_dir, rel)
+        if asset_path is None:
+            errors.append(f"assets.reference_images: '{rel}' escapes the design directory")
+        elif not asset_path.exists():
             errors.append(f"assets.reference_images: '{rel}' not found")
 
     # ---- layout -----------------------------------------------------------
@@ -274,9 +293,13 @@ _COLORS = {
 }
 
 
-def _arrow(rotation: int) -> str:
-    """Rotation 0=north, 90=east, 180=south, 270=west."""
-    return {0: -90, 90: 0, 180: 90, 270: 180}[rotation]
+def _arrow(rotation: int) -> int:
+    """Map a layout rotation to an SVG rotation.
+
+    The chevron is drawn pointing north, so the transform is the identity:
+    0=north, 90=east, 180=south, 270=west (SVG rotates clockwise).
+    """
+    return rotation % 360
 
 
 def render_svg(record: Dict[str, Any]) -> str:
@@ -375,14 +398,18 @@ def build_index() -> Dict[str, Any]:
     for record in all_designs():
         design = record["design"]
         design_dir: Path = record["dir"]
+        requirements = design.get("requirements", {})
         entry = {
             "id": design.get("id", design_dir.name),
             "name": design.get("name"),
+            "purpose": design.get("purpose"),
             "category": design.get("category", []),
             "status": design.get("verification", {}).get("status"),
             "layout_status": design.get("layout", {}).get("status"),
             "footprint": design.get("footprint"),
-            "buildings": design.get("requirements", {}).get("buildings", []),
+            "buildings": requirements.get("buildings", []),
+            "unlock_level": requirements.get("unlock_level"),
+            "minimum_upgrade_tiers": requirements.get("minimum_upgrade_tiers", {}),
             "path": design_dir.relative_to(KB_ROOT).as_posix(),
             "hashes": {"design.json": file_sha256(design_dir / "design.json")},
         }
@@ -400,36 +427,57 @@ def search(
     status: str = "",
     max_width: int = 0,
     max_height: int = 0,
+    text: str = "",
 ) -> List[Dict[str, Any]]:
-    results = []
-    for record in all_designs():
-        design = record["design"]
-        if category and category not in (design.get("category") or []):
+    """Filter designs.
+
+    Uses ``knowledge/index.json`` when it exists (cheap, no full scan); falls back
+    to scanning the design tree when the index is missing or stale-looking.
+    """
+    entries: Optional[List[Dict[str, Any]]] = None
+    if INDEX_FILE.exists():
+        try:
+            entries = _read_json(INDEX_FILE).get("designs", [])
+        except (OSError, ValueError):
+            entries = None
+
+    if entries is None:
+        entries = build_index()["designs"]
+
+    needle = text.strip().lower()
+    results: List[Dict[str, Any]] = []
+    for entry in entries:
+        if category and category not in (entry.get("category") or []):
             continue
-        if building and building not in (design.get("requirements", {}).get("buildings") or []):
+        if building and building not in (entry.get("buildings") or []):
             continue
-        if status and design.get("verification", {}).get("status") != status:
+        if status and entry.get("status") != status:
             continue
-        fp = design.get("footprint") or {}
+        fp = entry.get("footprint") or {}
         if max_width and (fp.get("width") or 0) > max_width:
             continue
         if max_height and (fp.get("height") or 0) > max_height:
             continue
+        if needle:
+            haystack = " ".join(filter(None, [
+                entry.get("id"), entry.get("name"), entry.get("purpose"),
+                " ".join(entry.get("category") or []),
+                " ".join(entry.get("buildings") or []),
+            ])).lower()
+            if needle not in haystack:
+                continue
         results.append({
-            "id": design.get("id"),
-            "name": design.get("name"),
-            "category": design.get("category"),
-            "status": design.get("verification", {}).get("status"),
+            "id": entry.get("id"),
+            "name": entry.get("name"),
+            "purpose": entry.get("purpose"),
+            "category": entry.get("category"),
+            "status": entry.get("status"),
             "footprint": fp,
-            "layout_status": design.get("layout", {}).get("status"),
-            "path": record["dir"].relative_to(KB_ROOT).as_posix(),
+            "layout_status": entry.get("layout_status"),
+            "path": entry.get("path"),
         })
     return results
 
-
-# --------------------------------------------------------------------------- #
-# Layout -> game entities (adapter)
-# --------------------------------------------------------------------------- #
 
 def _rotate_xy(x: int, y: int, w: int, h: int, rotate: int) -> Tuple[int, int, int, int]:
     """Rotate a tile clockwise inside a w x h box; returns (x, y, new_w, new_h)."""
@@ -465,7 +513,7 @@ def layout_to_entities(
     def place(x: int, y: int, rotation: int) -> Tuple[int, int, int]:
         if mirror_x:
             x = w - 1 - x
-            rotation = (180 - rotation) % 360
+            rotation = (-rotation) % 360
         x, y, nw, nh = _rotate_xy(x, y, w, h, rotate)
         rotation = (rotation + rotate) % 360
         return anchor_x + x, anchor_y + y, rotation
@@ -541,38 +589,166 @@ def compare_area(
     """Compare live entities against the layout's expected cells.
 
     ``entities`` is the ``entities`` list returned by ``get_game_state``.
-    Only building id + rotation are compared; belt variants are reported separately
-    because the game reports them through the belt component.
+    Compares (building, rotation, rotationVariant, variant, layer); belt flow
+    direction is checked when the snapshot exposes it. Entities inside the
+    design bounding box that do not belong to the layout are reported as extras.
     """
     expected = layout_to_entities(layout, anchor_x, anchor_y, rotate, mirror_x)
     want = {(e["x"], e["y"]): e for e in expected["entities"]}
     got = {(e["x"], e["y"]): e for e in entities}
 
-    missing = [{"x": x, "y": y, "building": spec["building"]} for (x, y), spec in want.items() if (x, y) not in got]
-    wrong = []
+    size = expected["size"]
+    x0, y0 = anchor_x, anchor_y
+    x1, y1 = anchor_x + size["width"] - 1, anchor_y + size["height"] - 1
+
+    missing = [{"x": x, "y": y, "building": spec["building"]}
+               for (x, y), spec in want.items() if (x, y) not in got]
+    wrong: List[Dict[str, Any]] = []
+    alias = {"right": "east", "down": "south", "left": "west", "up": "north"}
+
     for (x, y), spec in want.items():
         live = got.get((x, y))
         if not live:
             continue
-        if live.get("building") != spec["building"]:
-            wrong.append({
-                "x": x, "y": y,
-                "expected": spec["building"], "actual": live.get("building"),
-            })
-        elif spec["building"] == "belt" and live.get("direction"):
+        for field in ("building", "rotation", "rotationVariant", "variant", "layer"):
+            if field in live and live.get(field) != spec.get(field):
+                wrong.append({
+                    "x": x, "y": y, "field": field,
+                    "expected": spec.get(field), "actual": live.get(field),
+                })
+        if spec["building"] == "belt" and live.get("direction"):
             want_dir = ROTATION_TO_DIRECTION[spec["rotation"]]
-            # game reports belt flow direction as right/down/left/up
-            alias = {"right": "east", "down": "south", "left": "west", "up": "north"}
             if alias.get(live["direction"], live["direction"]) != want_dir:
                 wrong.append({
-                    "x": x, "y": y,
+                    "x": x, "y": y, "field": "direction",
                     "expected": want_dir, "actual": live["direction"],
                 })
 
+    extra = [
+        {"x": e["x"], "y": e["y"], "building": e.get("building")}
+        for e in entities
+        if x0 <= e.get("x", -1) <= x1 and y0 <= e.get("y", -1) <= y1
+        and (e["x"], e["y"]) not in want
+        and e.get("building") != "hub"
+    ]
+
     return {
-        "ok": not missing and not wrong,
+        "ok": not missing and not wrong and not extra,
         "checked_cells": len(want),
         "missing": missing,
         "mismatched": wrong,
+        "extra": extra,
         "warnings": expected["warnings"],
     }
+
+
+# --------------------------------------------------------------------------- #
+# Deployment policy (shared by CLI and MCP)
+# --------------------------------------------------------------------------- #
+
+def _parse_version(text: str) -> Optional[Tuple[int, ...]]:
+    parts = []
+    for chunk in str(text).strip().lstrip("v").split("."):
+        digits = "".join(ch for ch in chunk if ch.isdigit())
+        if not digits:
+            return None
+        parts.append(int(digits))
+    return tuple(parts) if parts else None
+
+
+def _version_ok(constraint: str, version: str) -> Optional[bool]:
+    """Return True/False for simple constraints, None when it cannot be parsed."""
+    if not constraint or constraint in {"to-be-verified", "unknown"}:
+        return None
+    constraint = constraint.strip()
+    want = _parse_version(version)
+    if want is None:
+        return None
+    for op in (">=", "<=", "==", ">", "<", "="):
+        if constraint.startswith(op):
+            target = _parse_version(constraint[len(op):])
+            if target is None:
+                return None
+            return {
+                ">=": want >= target, "<=": want <= target, "==": want == target,
+                "=": want == target, ">": want > target, "<": want < target,
+            }[op]
+    target = _parse_version(constraint)
+    return None if target is None else want == target
+
+
+def deployment_policy(
+    record: Dict[str, Any],
+    runtime: Optional[Dict[str, Any]] = None,
+    allow_unverified: bool = False,
+    allow_tunnels: bool = False,
+) -> Dict[str, Any]:
+    """Decide whether a design may be deployed right now.
+
+    ``runtime`` keys (all optional): ``paused``, ``edition``, ``game_version``,
+    ``unlocked_buildings``, ``upgrade_tiers``. Missing data yields warnings, not
+    silent passes.
+    """
+    reasons: List[str] = []
+    warnings: List[str] = []
+    design = record["design"]
+    layout = record["layout"]
+    runtime = runtime or {}
+
+    if layout is None:
+        reasons.append("design has no executable layout.json")
+        return {"allowed": False, "reasons": reasons, "warnings": warnings}
+
+    status = (design.get("verification") or {}).get("status")
+    if status in {"reference_only", "failed", "deprecated"}:
+        reasons.append(f"verification.status={status} is not deployable")
+    elif status == "encoded_unverified" and not allow_unverified:
+        reasons.append("verification.status=encoded_unverified requires allow_unverified=true")
+    elif status not in {"tested", "encoded_unverified"}:
+        reasons.append(f"unknown verification.status={status!r}")
+
+    if runtime.get("paused"):
+        reasons.append("AI is paused; resume before mutating the world")
+
+    edition = (design.get("game") or {}).get("edition")
+    live_edition = runtime.get("edition")
+    if live_edition and edition != "unknown" and edition != live_edition:
+        reasons.append(f"design targets {edition}, running {live_edition}")
+
+    constraint = (design.get("game") or {}).get("version_constraints") or ""
+    live_version = runtime.get("game_version")
+    if live_version:
+        verdict = _version_ok(constraint, live_version)
+        if verdict is False:
+            reasons.append(f"version constraint '{constraint}' excludes running {live_version}")
+        elif verdict is None:
+            warnings.append(f"version constraint '{constraint}' could not be checked against {live_version}")
+    else:
+        warnings.append("runtime game version unknown; version compatibility unchecked")
+
+    unlocked = set(runtime.get("unlocked_buildings") or [])
+    if unlocked:
+        missing = [b for b in (design.get("requirements") or {}).get("buildings", []) if b not in unlocked]
+        if missing:
+            reasons.append("missing buildings: " + ", ".join(sorted(set(missing))))
+    else:
+        warnings.append("unlocked building list unknown; unlock check skipped")
+
+    tiers = runtime.get("upgrade_tiers") or {}
+    if tiers:
+        required = (design.get("requirements") or {}).get("minimum_upgrade_tiers") or {}
+        short = [f"{k}>={v}(have {tiers.get(k, 0)})" for k, v in required.items()
+                 if tiers.get(k, 0) < v]
+        if short:
+            reasons.append("upgrade tiers too low: " + ", ".join(sorted(short)))
+
+    has_tunnel = any(o.get("kind") == "tunnel" for o in (layout.get("objects") or []))
+    if has_tunnel and not allow_tunnels:
+        reasons.append("layout uses tunnels and tunnel mapping is not calibrated yet")
+
+    if status == "tested":
+        tested_version = (design.get("verification") or {}).get("tested_game_version")
+        if live_version and tested_version and tested_version != live_version:
+            warnings.append(f"design tested on {tested_version}, running {live_version}")
+
+    return {"allowed": not reasons, "reasons": reasons, "warnings": warnings}
