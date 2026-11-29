@@ -1,0 +1,6 @@
+来源：待确认（用户提供，疑似 shapez 社区 Efficient Designs 的 “2-Shape Stacker / Color Mixer” 布局）
+作者：未知
+许可：未知（未核实前不得再分发到其他项目）
+获取日期：2026-11-29
+截图版本：shapez classic（待核对 1.5.6 建筑外观）
+说明：385x192 缩略图，横向 5 个重复单元（自相关周期 77px）；单格像素未标定，暂不能直接编码为 layout.json
