@@ -1,0 +1,141 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Shapez AI neutral layout",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["layout_schema_version", "coordinate_system", "size", "objects", "tunnel_pairs", "ports"],
+  "properties": {
+    "layout_schema_version": { "type": "string", "const": "1.0" },
+    "coordinate_system": {
+      "type": "string",
+      "const": "integer-grid-top-left-y-down",
+      "description": "Origin at the design's own top-left tile; +x east, +y south (matches shapez world coordinates)."
+    },
+    "size": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 1, "maximum": 512 },
+        "height": { "type": "integer", "minimum": 1, "maximum": 512 }
+      }
+    },
+    "objects": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "$ref": "#/definitions/conveyor" },
+          { "$ref": "#/definitions/building" },
+          { "$ref": "#/definitions/tunnel" }
+        ]
+      }
+    },
+    "tunnel_pairs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["entrance", "exit"],
+        "properties": {
+          "entrance": { "type": "string" },
+          "exit": { "type": "string" }
+        }
+      }
+    },
+    "ports": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["inputs", "outputs"],
+      "properties": {
+        "inputs": { "type": "array", "items": { "$ref": "#/definitions/port" } },
+        "outputs": { "type": "array", "items": { "$ref": "#/definitions/port" } }
+      }
+    },
+    "notes": { "type": "array", "items": { "type": "string" } }
+  },
+  "definitions": {
+    "base": {
+      "type": "object",
+      "required": ["id", "kind", "x", "y"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{1,63}$" },
+        "kind": { "type": "string" },
+        "x": { "type": "integer", "minimum": 0 },
+        "y": { "type": "integer", "minimum": 0 },
+        "note": { "type": "string" }
+      }
+    },
+    "conveyor": {
+      "allOf": [
+        { "$ref": "#/definitions/base" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "kind", "x", "y", "rotation", "shape"],
+          "properties": {
+            "id": { "type": "string" },
+            "kind": { "const": "conveyor" },
+            "x": { "type": "integer", "minimum": 0 },
+            "y": { "type": "integer", "minimum": 0 },
+            "rotation": { "type": "integer", "enum": [0, 90, 180, 270], "description": "Travel direction: 0=north, 90=east, 180=south, 270=west." },
+            "shape": { "type": "string", "enum": ["straight", "left", "right"], "description": "Belt variant: straight / turn left / turn right." },
+            "note": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "building": {
+      "allOf": [
+        { "$ref": "#/definitions/base" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "kind", "x", "y", "building", "rotation"],
+          "properties": {
+            "id": { "type": "string" },
+            "kind": { "const": "building" },
+            "x": { "type": "integer", "minimum": 0 },
+            "y": { "type": "integer", "minimum": 0 },
+            "building": { "type": "string", "description": "Game building id, e.g. miner / cutter / painter / stacker / mixer / trash / balancer." },
+            "variant": { "type": "string", "default": "default" },
+            "rotation": { "type": "integer", "enum": [0, 90, 180, 270] },
+            "rotation_variant": { "type": "integer", "minimum": 0, "default": 0 },
+            "note": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "tunnel": {
+      "allOf": [
+        { "$ref": "#/definitions/base" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "kind", "x", "y", "rotation", "role"],
+          "properties": {
+            "id": { "type": "string" },
+            "kind": { "const": "tunnel" },
+            "x": { "type": "integer", "minimum": 0 },
+            "y": { "type": "integer", "minimum": 0 },
+            "rotation": { "type": "integer", "enum": [0, 90, 180, 270] },
+            "role": { "type": "string", "enum": ["entrance", "exit"] },
+            "tier": { "type": "integer", "enum": [1, 2], "default": 1 },
+            "note": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "port": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "item", "x", "y", "direction"],
+      "properties": {
+        "role": { "type": "string", "enum": ["input", "output"] },
+        "item": { "type": "string" },
+        "x": { "type": "integer" },
+        "y": { "type": "integer" },
+        "direction": { "type": "string", "enum": ["north", "east", "south", "west"] }
+      }
+    }
+  }
+}

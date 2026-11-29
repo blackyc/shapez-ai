@@ -1,0 +1,148 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Shapez AI design metadata",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "name",
+    "category",
+    "game",
+    "purpose",
+    "footprint",
+    "requirements",
+    "ports",
+    "layout",
+    "performance",
+    "source",
+    "assets",
+    "verification"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{2,63}$",
+      "description": "Stable slug; must equal the directory name."
+    },
+    "name": { "type": "string", "minLength": 3, "maxLength": 120 },
+    "category": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "enum": ["stacking", "painting", "cutting", "mixing", "balancing", "routing", "mining", "smart-factory", "utility"] }
+    },
+    "game": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["edition", "version_constraints"],
+      "properties": {
+        "edition": { "type": "string", "enum": ["shapez-classic", "shapez-2", "unknown"] },
+        "version_constraints": { "type": "string" }
+      }
+    },
+    "purpose": { "type": "string", "minLength": 8 },
+    "footprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 1, "maximum": 512 },
+        "height": { "type": "integer", "minimum": 1, "maximum": 512 }
+      }
+    },
+    "requirements": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["buildings", "building_variants", "minimum_upgrade_tiers", "unlock_level"],
+      "properties": {
+        "buildings": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "building_variants": { "type": "array", "items": { "type": "string" } },
+        "minimum_upgrade_tiers": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "unlock_level": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    },
+    "ports": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["inputs", "outputs"],
+      "properties": {
+        "inputs": { "type": "array", "items": { "$ref": "#/definitions/port" } },
+        "outputs": { "type": "array", "items": { "$ref": "#/definitions/port" } }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "status"],
+      "properties": {
+        "file": { "type": ["string", "null"] },
+        "status": { "type": "string", "enum": ["not_encoded", "encoded"] }
+      }
+    },
+    "performance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input_rate_per_second", "output_rate_per_second", "bottlenecks", "measurement_conditions"],
+      "properties": {
+        "input_rate_per_second": { "type": ["number", "null"] },
+        "output_rate_per_second": { "type": ["number", "null"] },
+        "bottlenecks": { "type": "array", "items": { "type": "string" } },
+        "measurement_conditions": { "type": ["string", "null"] }
+      }
+    },
+    "source": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "url", "author", "retrieved_at", "license"],
+        "properties": {
+          "title": { "type": "string" },
+          "url": { "type": "string" },
+          "author": { "type": ["string", "null"] },
+          "retrieved_at": { "type": ["string", "null"] },
+          "license": { "type": "string" }
+        }
+      }
+    },
+    "assets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reference_images"],
+      "properties": {
+        "reference_images": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "tested_game_version", "tested_upgrade_tiers", "test_date", "test_notes"],
+      "properties": {
+        "status": { "type": "string", "enum": ["reference_only", "encoded_unverified", "tested", "failed", "deprecated"] },
+        "tested_game_version": { "type": ["string", "null"] },
+        "tested_upgrade_tiers": { "type": "object", "additionalProperties": { "type": "integer" } },
+        "test_date": { "type": ["string", "null"] },
+        "test_notes": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  },
+  "definitions": {
+    "port": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "item", "x", "y", "direction"],
+      "properties": {
+        "role": { "type": "string", "enum": ["input", "output"] },
+        "item": { "type": "string", "description": "Shape key or color, e.g. CuCuCuCu / r / any" },
+        "x": { "type": "integer" },
+        "y": { "type": "integer" },
+        "direction": { "type": "string", "enum": ["north", "east", "south", "west"] }
+      }
+    }
+  }
+}

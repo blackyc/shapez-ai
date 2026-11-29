@@ -1,0 +1,19 @@
+{
+  "layout_schema_version": "1.0",
+  "coordinate_system": "integer-grid-top-left-y-down",
+  "size": { "width": 3, "height": 1 },
+  "objects": [
+    { "id": "belt-0", "kind": "conveyor", "x": 0, "y": 0, "rotation": 90, "shape": "straight" },
+    { "id": "belt-1", "kind": "conveyor", "x": 1, "y": 0, "rotation": 90, "shape": "straight" },
+    { "id": "belt-2", "kind": "conveyor", "x": 2, "y": 0, "rotation": 90, "shape": "straight" }
+  ],
+  "tunnel_pairs": [],
+  "ports": {
+    "inputs": [{ "role": "input", "item": "any", "x": 0, "y": 0, "direction": "east" }],
+    "outputs": [{ "role": "output", "item": "any", "x": 2, "y": 0, "direction": "east" }]
+  },
+  "notes": [
+    "sanity fixture for the layout -> placement adapter",
+    "rotation 90 = eastbound; belt variant 0 = straight"
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "schema_version": "1.0",
+  "id": "straight-belt-1x3",
+  "name": "直线传送带 3 格（基础样品）",
+  "category": [
+    "routing"
+  ],
+  "game": {
+    "edition": "shapez-classic",
+    "version_constraints": "1.5.6"
+  },
+  "purpose": "最小可验证样品：检验 layout.json → 造物指令 → 游戏内朝向/流动 的完整链路。",
+  "footprint": {
+    "width": 3,
+    "height": 1
+  },
+  "requirements": {
+    "buildings": [
+      "belt"
+    ],
+    "building_variants": [],
+    "minimum_upgrade_tiers": {},
+    "unlock_level": 1
+  },
+  "ports": {
+    "inputs": [
+      { "role": "input", "item": "any", "x": 0, "y": 0, "direction": "east" }
+    ],
+    "outputs": [
+      { "role": "output", "item": "any", "x": 2, "y": 0, "direction": "east" }
+    ]
+  },
+  "layout": {
+    "file": "layout.json",
+    "status": "encoded"
+  },
+  "performance": {
+    "input_rate_per_second": null,
+    "output_rate_per_second": null,
+    "bottlenecks": [],
+    "measurement_conditions": null
+  },
+  "source": [
+    {
+      "title": "internal sanity fixture",
+      "url": "internal",
+      "author": "shapez-ai contributors",
+      "retrieved_at": "2026-11-29",
+      "license": "Apache-2.0 (project internal)"
+    }
+  ],
+  "assets": {
+    "reference_images": []
+  },
+  "verification": {
+    "status": "encoded_unverified",
+    "tested_game_version": null,
+    "tested_upgrade_tiers": {},
+    "test_date": null,
+    "test_notes": [
+      "used to validate the tooling; do not treat as a human design reference"
+    ]
+  }
+}

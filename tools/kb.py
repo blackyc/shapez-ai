@@ -1,0 +1,578 @@
+"""
+Shapez AI knowledge base helpers.
+
+Single source of truth for loading, validating and rendering design records that
+live under ``knowledge/designs/<category>/<design-id>/``.
+
+Design goals
+------------
+* No third-party dependencies (stdlib only) so the MCP server can import it.
+* Validation is intentionally conservative: it reports what is *provably* wrong
+  (out of bounds, duplicate ids, broken tunnel pairs, status lying about tests)
+  and only warns about things that depend on the running game version
+  (unknown building ids, unverified throughput).
+
+Author: Shapez AI contributors
+License: Apache License 2.0
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+KB_ROOT = Path(__file__).resolve().parents[1] / "knowledge"
+DESIGNS_ROOT = KB_ROOT / "designs"
+INDEX_FILE = KB_ROOT / "index.json"
+
+DESIGN_STATUS = {"reference_only", "encoded_unverified", "tested", "failed", "deprecated"}
+LAYOUT_STATUS = {"not_encoded", "encoded"}
+CATEGORIES = {
+    "stacking", "painting", "cutting", "mixing",
+    "balancing", "routing", "mining", "smart-factory", "utility",
+}
+
+# Travel direction -> shapez rotation (0 = north, 90 = east, 180 = south, 270 = west)
+DIRECTION_TO_ROTATION = {"north": 0, "east": 90, "south": 180, "west": 270}
+ROTATION_TO_DIRECTION = {v: k for k, v in DIRECTION_TO_ROTATION.items()}
+# Belt variant names used by the in-game bridge
+BELT_SHAPE_TO_VARIANT = {"straight": 0, "left": 1, "right": 2}
+
+# Building ids observed in shapez 1.5.6 (mod `unlockedBuildings` snapshot).
+KNOWN_BUILDINGS = {
+    "belt", "balancer", "underground_belt", "miner", "cutter", "rotater",
+    "stacker", "mixer", "painter", "trash", "storage", "reader", "lever",
+    "filter", "display",
+}
+
+
+# --------------------------------------------------------------------------- #
+# Loading
+# --------------------------------------------------------------------------- #
+
+def _read_json(path: Path) -> Any:
+    with path.open("r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def iter_design_dirs() -> Iterable[Path]:
+    """Yield every directory that contains a ``design.json``."""
+    if not DESIGNS_ROOT.exists():
+        return []
+    for design_file in sorted(DESIGNS_ROOT.rglob("design.json")):
+        yield design_file.parent
+
+
+def load_design(design_dir: Path) -> Dict[str, Any]:
+    design = _read_json(design_dir / "design.json")
+    layout = None
+    layout_path = None
+    declared = (design.get("layout") or {}).get("file")
+    if declared:
+        candidate = design_dir / declared
+        if candidate.exists():
+            layout_path = candidate
+            layout = _read_json(candidate)
+    return {"dir": design_dir, "design": design, "layout": layout, "layout_path": layout_path}
+
+
+def find_design(design_id: str) -> Optional[Dict[str, Any]]:
+    for design_dir in iter_design_dirs():
+        if design_dir.name == design_id:
+            return load_design(design_dir)
+    return None
+
+
+def all_designs() -> List[Dict[str, Any]]:
+    return [load_design(d) for d in iter_design_dirs()]
+
+
+# --------------------------------------------------------------------------- #
+# Validation
+# --------------------------------------------------------------------------- #
+
+def validate_record(record: Dict[str, Any]) -> Dict[str, List[str]]:
+    errors: List[str] = []
+    warnings: List[str] = []
+    design_dir: Path = record["dir"]
+    design: Dict[str, Any] = record["design"]
+    layout: Optional[Dict[str, Any]] = record["layout"]
+
+    required = [
+        "schema_version", "id", "name", "category", "game", "purpose", "footprint",
+        "requirements", "ports", "layout", "performance", "source", "assets", "verification",
+    ]
+    for key in required:
+        if key not in design:
+            errors.append(f"design.json: missing required field '{key}'")
+    if errors:
+        return {"errors": errors, "warnings": warnings}
+
+    if design["id"] != design_dir.name:
+        errors.append(f"design.json: id '{design['id']}' != directory '{design_dir.name}'")
+    if design.get("schema_version") != "1.0":
+        errors.append("design.json: schema_version must be '1.0'")
+
+    cats = design.get("category") or []
+    for cat in cats:
+        if cat not in CATEGORIES:
+            errors.append(f"design.json: unknown category '{cat}'")
+
+    game = design.get("game") or {}
+    if game.get("edition") not in {"shapez-classic", "shapez-2", "unknown"}:
+        errors.append(f"game.edition invalid: {game.get('edition')!r}")
+    if not game.get("version_constraints"):
+        warnings.append("game.version_constraints is empty; record what you tested against")
+
+    footprint = design.get("footprint") or {}
+    fw, fh = footprint.get("width"), footprint.get("height")
+    if not isinstance(fw, int) or not isinstance(fh, int) or fw < 1 or fh < 1:
+        errors.append("footprint must be positive integers")
+
+    for entry in design.get("source") or []:
+        if not entry.get("url"):
+            errors.append("source[]: entry without url")
+
+    verification = design.get("verification") or {}
+    status = verification.get("status")
+    if status not in DESIGN_STATUS:
+        errors.append(f"verification.status invalid: {status!r}")
+    if status == "tested":
+        if not verification.get("tested_game_version"):
+            errors.append("verification.status=tested requires tested_game_version")
+        if not verification.get("test_date"):
+            errors.append("verification.status=tested requires test_date")
+    if status == "encoded_unverified" and design.get("layout", {}).get("status") != "encoded":
+        errors.append("verification.status=encoded_unverified requires layout.status='encoded'")
+
+    assets = design.get("assets") or {}
+    for rel in assets.get("reference_images") or []:
+        if not (design_dir / rel).exists():
+            errors.append(f"assets.reference_images: '{rel}' not found")
+
+    # ---- layout -----------------------------------------------------------
+    layout_status = (design.get("layout") or {}).get("status")
+    if layout_status not in LAYOUT_STATUS:
+        errors.append(f"layout.status invalid: {layout_status!r}")
+
+    if layout is None:
+        if layout_status == "encoded":
+            errors.append("layout.status=encoded but layout file is missing")
+    else:
+        errors.extend(_validate_layout(layout, fw, fh, warnings))
+
+    # ports in design.json must stay inside the footprint
+    for role in ("inputs", "outputs"):
+        for port in (design.get("ports") or {}).get(role, []):
+            x, y = port.get("x"), port.get("y")
+            if not isinstance(x, int) or not isinstance(y, int):
+                errors.append(f"ports.{role}: non-integer coordinate")
+            elif isinstance(fw, int) and isinstance(fh, int) and not (0 <= x < fw and 0 <= y < fh):
+                errors.append(f"ports.{role}: ({x},{y}) outside footprint {fw}x{fh}")
+            if port.get("direction") not in DIRECTION_TO_ROTATION:
+                errors.append(f"ports.{role}: bad direction {port.get('direction')!r}")
+
+    return {"errors": errors, "warnings": warnings}
+
+
+def _validate_layout(layout: Dict[str, Any], fw: Any, fh: Any, warnings: List[str]) -> List[str]:
+    errors: List[str] = []
+    if layout.get("layout_schema_version") != "1.0":
+        errors.append("layout.json: layout_schema_version must be '1.0'")
+    if layout.get("coordinate_system") != "integer-grid-top-left-y-down":
+        errors.append("layout.json: coordinate_system must be 'integer-grid-top-left-y-down'")
+
+    size = layout.get("size") or {}
+    lw, lh = size.get("width"), size.get("height")
+    if not isinstance(lw, int) or not isinstance(lh, int):
+        errors.append("layout.json: size must contain integer width/height")
+        return errors
+    if isinstance(fw, int) and isinstance(fh, int) and (lw != fw or lh != fh):
+        errors.append(f"layout.json: size {lw}x{lh} != footprint {fw}x{fh}")
+
+    seen_ids: set = set()
+    occupied: Dict[Tuple[int, int], str] = {}
+    ids_by_tunnel: Dict[str, str] = {}
+
+    for obj in layout.get("objects") or []:
+        oid = obj.get("id")
+        kind = obj.get("kind")
+        x, y = obj.get("x"), obj.get("y")
+        if not oid:
+            errors.append("layout.json: object without id")
+            continue
+        if oid in seen_ids:
+            errors.append(f"layout.json: duplicate object id '{oid}'")
+        seen_ids.add(oid)
+
+        if not isinstance(x, int) or not isinstance(y, int):
+            errors.append(f"layout.json: object '{oid}' has non-integer coordinates")
+            continue
+        if not (0 <= x < lw and 0 <= y < lh):
+            errors.append(f"layout.json: object '{oid}' at ({x},{y}) outside {lw}x{lh}")
+        if (x, y) in occupied:
+            errors.append(f"layout.json: '{oid}' overlaps '{occupied[(x, y)]}' at ({x},{y})")
+        else:
+            occupied[(x, y)] = oid
+
+        if kind == "conveyor":
+            if obj.get("rotation") not in ROTATION_TO_DIRECTION:
+                errors.append(f"layout.json: conveyor '{oid}' bad rotation {obj.get('rotation')!r}")
+            if obj.get("shape") not in BELT_SHAPE_TO_VARIANT:
+                errors.append(f"layout.json: conveyor '{oid}' bad shape {obj.get('shape')!r}")
+        elif kind == "building":
+            building = obj.get("building")
+            if not building:
+                errors.append(f"layout.json: building '{oid}' without building id")
+            elif building not in KNOWN_BUILDINGS:
+                warnings.append(f"layout.json: building '{building}' not in the known-id list for 1.5.6")
+            if obj.get("rotation") not in ROTATION_TO_DIRECTION:
+                errors.append(f"layout.json: building '{oid}' bad rotation {obj.get('rotation')!r}")
+        elif kind == "tunnel":
+            if obj.get("role") not in {"entrance", "exit"}:
+                errors.append(f"layout.json: tunnel '{oid}' role must be entrance/exit")
+            ids_by_tunnel[oid] = obj.get("role")
+            if obj.get("rotation") not in ROTATION_TO_DIRECTION:
+                errors.append(f"layout.json: tunnel '{oid}' bad rotation {obj.get('rotation')!r}")
+        else:
+            errors.append(f"layout.json: object '{oid}' has unknown kind {kind!r}")
+
+    for pair in layout.get("tunnel_pairs") or []:
+        a, b = pair.get("entrance"), pair.get("exit")
+        if a not in ids_by_tunnel:
+            errors.append(f"layout.json: tunnel_pairs entrance '{a}' not found")
+        elif ids_by_tunnel[a] != "entrance":
+            errors.append(f"layout.json: '{a}' is declared as {ids_by_tunnel[a]}, not entrance")
+        if b not in ids_by_tunnel:
+            errors.append(f"layout.json: tunnel_pairs exit '{b}' not found")
+        elif ids_by_tunnel[b] != "exit":
+            errors.append(f"layout.json: '{b}' is declared as {ids_by_tunnel[b]}, not exit")
+
+    for role in ("inputs", "outputs"):
+        for port in (layout.get("ports") or {}).get(role, []):
+            px, py = port.get("x"), port.get("y")
+            if not isinstance(px, int) or not isinstance(py, int):
+                errors.append(f"layout.json: port in {role} has non-integer coordinates")
+            elif not (0 <= px < lw and 0 <= py < lh):
+                errors.append(f"layout.json: port ({px},{py}) outside layout {lw}x{lh}")
+
+    return errors
+
+
+# --------------------------------------------------------------------------- #
+# Rendering (SVG preview)
+# --------------------------------------------------------------------------- #
+
+_CELL = 34
+_PAD = 18
+_COLORS = {
+    "conveyor": "#2b3442",
+    "building": "#3a2f5e",
+    "tunnel": "#233b36",
+}
+
+
+def _arrow(rotation: int) -> str:
+    """Rotation 0=north, 90=east, 180=south, 270=west."""
+    return {0: -90, 90: 0, 180: 90, 270: 180}[rotation]
+
+
+def render_svg(record: Dict[str, Any]) -> str:
+    layout = record["layout"]
+    design = record["design"]
+    lw = layout["size"]["width"]
+    lh = layout["size"]["height"]
+    title = f'{design.get("name", design.get("id"))}  ·  {lw}x{lh}  ·  {design.get("verification", {}).get("status", "?")}'
+    # rough CJK-aware width estimate so the caption never clips on small grids
+    title_px = sum(14 if ord(ch) > 0x2E80 else 8 for ch in title) + _PAD * 2
+    width = max(lw * _CELL + _PAD * 2, int(title_px))
+    height = lh * _CELL + _PAD * 2 + 44
+
+    parts: List[str] = []
+    parts.append(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+        f'viewBox="0 0 {width} {height}" font-family="Segoe UI, Microsoft YaHei, sans-serif">'
+    )
+    parts.append(f'<rect width="{width}" height="{height}" fill="#0f1116"/>')
+    parts.append(
+        f'<text x="{_PAD}" y="26" fill="#e6e9ef" font-size="14">{design.get("name", design.get("id"))}'
+        f'  ·  {lw}x{lh}  ·  {design.get("verification", {}).get("status", "?")}</text>'
+    )
+
+    # grid
+    for gx in range(lw + 1):
+        x = _PAD + gx * _CELL
+        parts.append(
+            f'<line x1="{x}" y1="{_PAD + 18}" x2="{x}" y2="{_PAD + 18 + lh * _CELL}" '
+            f'stroke="#242a35" stroke-width="1"/>'
+        )
+    for gy in range(lh + 1):
+        y = _PAD + 18 + gy * _CELL
+        parts.append(
+            f'<line x1="{_PAD}" y1="{y}" x2="{_PAD + lw * _CELL}" y2="{y}" '
+            f'stroke="#242a35" stroke-width="1"/>'
+        )
+
+    for obj in layout.get("objects") or []:
+        x = _PAD + obj["x"] * _CELL
+        y = _PAD + 18 + obj["y"] * _CELL
+        kind = obj.get("kind")
+        fill = _COLORS.get(kind, "#2b3442")
+        parts.append(f'<rect x="{x + 2}" y="{y + 2}" width="{_CELL - 4}" height="{_CELL - 4}" rx="5" fill="{fill}" stroke="#4a5568"/>')
+
+        if kind == "conveyor":
+            cx, cy = x + _CELL / 2, y + _CELL / 2
+            parts.append(
+                f'<path d="M{cx - 7},{cy + 7} L{cx},{cy - 6} L{cx + 7},{cy + 7}" fill="none" '
+                f'stroke="#7dd3fc" stroke-width="2.4" stroke-linecap="round" '
+                f'transform="rotate({_arrow(obj["rotation"])} {cx} {cy})"/>'
+            )
+        elif kind == "building":
+            label = (obj.get("building") or "?")[:4]
+            parts.append(
+                f'<text x="{x + _CELL / 2}" y="{y + _CELL / 2 + 5}" fill="#ffd7a8" font-size="11" '
+                f'text-anchor="middle">{label}</text>'
+            )
+        elif kind == "tunnel":
+            marker = "▣" if obj.get("role") == "entrance" else "▢"
+            parts.append(
+                f'<text x="{x + _CELL / 2}" y="{y + _CELL / 2 + 6}" fill="#8ef0c8" font-size="15" '
+                f'text-anchor="middle">{marker}</text>'
+            )
+
+    for role, color in (("inputs", "#3ddc97"), ("outputs", "#ff9f6e")):
+        for port in (layout.get("ports") or {}).get(role, []):
+            px = _PAD + port["x"] * _CELL
+            py = _PAD + 18 + port["y"] * _CELL
+            parts.append(
+                f'<circle cx="{px + _CELL / 2}" cy="{py + _CELL / 2}" r="4.5" fill="{color}"/>'
+            )
+
+    parts.append(
+        f'<text x="{_PAD}" y="{height - 12}" fill="#6b7484" font-size="11">'
+        f'direction 0=N 90=E 180=S 270=W · ports: green=input, orange=output</text>'
+    )
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+# --------------------------------------------------------------------------- #
+# Index
+# --------------------------------------------------------------------------- #
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def build_index() -> Dict[str, Any]:
+    entries: List[Dict[str, Any]] = []
+    for record in all_designs():
+        design = record["design"]
+        design_dir: Path = record["dir"]
+        entry = {
+            "id": design.get("id", design_dir.name),
+            "name": design.get("name"),
+            "category": design.get("category", []),
+            "status": design.get("verification", {}).get("status"),
+            "layout_status": design.get("layout", {}).get("status"),
+            "footprint": design.get("footprint"),
+            "buildings": design.get("requirements", {}).get("buildings", []),
+            "path": design_dir.relative_to(KB_ROOT).as_posix(),
+            "hashes": {"design.json": file_sha256(design_dir / "design.json")},
+        }
+        layout_path = record["layout_path"]
+        if layout_path is not None:
+            entry["hashes"][layout_path.name] = file_sha256(layout_path)
+        entries.append(entry)
+    entries.sort(key=lambda e: (e["category"], e["id"]))
+    return {"schema_version": "1.0", "generated_by": "tools/build_index.py", "designs": entries}
+
+
+def search(
+    category: str = "",
+    building: str = "",
+    status: str = "",
+    max_width: int = 0,
+    max_height: int = 0,
+) -> List[Dict[str, Any]]:
+    results = []
+    for record in all_designs():
+        design = record["design"]
+        if category and category not in (design.get("category") or []):
+            continue
+        if building and building not in (design.get("requirements", {}).get("buildings") or []):
+            continue
+        if status and design.get("verification", {}).get("status") != status:
+            continue
+        fp = design.get("footprint") or {}
+        if max_width and (fp.get("width") or 0) > max_width:
+            continue
+        if max_height and (fp.get("height") or 0) > max_height:
+            continue
+        results.append({
+            "id": design.get("id"),
+            "name": design.get("name"),
+            "category": design.get("category"),
+            "status": design.get("verification", {}).get("status"),
+            "footprint": fp,
+            "layout_status": design.get("layout", {}).get("status"),
+            "path": record["dir"].relative_to(KB_ROOT).as_posix(),
+        })
+    return results
+
+
+# --------------------------------------------------------------------------- #
+# Layout -> game entities (adapter)
+# --------------------------------------------------------------------------- #
+
+def _rotate_xy(x: int, y: int, w: int, h: int, rotate: int) -> Tuple[int, int, int, int]:
+    """Rotate a tile clockwise inside a w x h box; returns (x, y, new_w, new_h)."""
+    if rotate == 0:
+        return x, y, w, h
+    if rotate == 90:      # clockwise, y grows downwards
+        return h - 1 - y, x, h, w
+    if rotate == 180:
+        return w - 1 - x, h - 1 - y, w, h
+    if rotate == 270:
+        return y, w - 1 - x, h, w
+    raise ValueError(f"rotate must be 0/90/180/270, got {rotate}")
+
+
+def layout_to_entities(
+    layout: Dict[str, Any],
+    anchor_x: int = 0,
+    anchor_y: int = 0,
+    rotate: int = 0,
+    mirror_x: bool = False,
+) -> Dict[str, Any]:
+    """Convert a neutral layout into ``execute_batch`` entity specs.
+
+    Returns ``{"entities": [...], "ports": {...}, "size": {...}, "warnings": [...]}``.
+    Tunnel entities are emitted as ``underground_belt`` and flagged as unverified,
+    because tier/variant mapping has not been calibrated in-game yet.
+    """
+    size = layout.get("size") or {}
+    w, h = int(size.get("width", 0)), int(size.get("height", 0))
+    warnings: List[str] = []
+    entities: List[Dict[str, Any]] = []
+
+    def place(x: int, y: int, rotation: int) -> Tuple[int, int, int]:
+        if mirror_x:
+            x = w - 1 - x
+            rotation = (180 - rotation) % 360
+        x, y, nw, nh = _rotate_xy(x, y, w, h, rotate)
+        rotation = (rotation + rotate) % 360
+        return anchor_x + x, anchor_y + y, rotation
+
+    for obj in layout.get("objects") or []:
+        kind = obj.get("kind")
+        gx, gy, rot = place(int(obj["x"]), int(obj["y"]), int(obj.get("rotation", 0)))
+
+        if kind == "conveyor":
+            entities.append({
+                "building": "belt",
+                "x": gx, "y": gy,
+                "rotation": rot,
+                "originalRotation": rot,
+                "rotationVariant": BELT_SHAPE_TO_VARIANT.get(obj.get("shape"), 0),
+                "variant": "default",
+                "layer": "regular",
+            })
+        elif kind == "building":
+            entities.append({
+                "building": obj["building"],
+                "x": gx, "y": gy,
+                "rotation": rot,
+                "originalRotation": rot,
+                "rotationVariant": int(obj.get("rotation_variant", 0)),
+                "variant": obj.get("variant") or "default",
+                "layer": "regular",
+            })
+        elif kind == "tunnel":
+            warnings.append(
+                f"tunnel '{obj.get('id')}' mapped to underground_belt with rotation {rot}; "
+                "tier/variant mapping is NOT calibrated yet"
+            )
+            entities.append({
+                "building": "underground_belt",
+                "x": gx, "y": gy,
+                "rotation": rot,
+                "originalRotation": rot,
+                "rotationVariant": max(0, int(obj.get("tier", 1)) - 1),
+                "variant": "default",
+                "layer": "regular",
+            })
+        else:
+            warnings.append(f"object '{obj.get('id')}' skipped: unknown kind '{kind}'")
+
+    rot_size = _rotate_xy(0, 0, w, h, rotate)
+    ports: Dict[str, List[Dict[str, Any]]] = {"inputs": [], "outputs": []}
+    for role in ("inputs", "outputs"):
+        for port in (layout.get("ports") or {}).get(role, []):
+            px, py, prot = place(int(port["x"]), int(port["y"]), DIRECTION_TO_ROTATION.get(port.get("direction"), 0))
+            ports[role].append({
+                "item": port.get("item"),
+                "x": px, "y": py,
+                "direction": ROTATION_TO_DIRECTION[prot % 360],
+            })
+
+    return {
+        "entities": entities,
+        "ports": ports,
+        "size": {"width": rot_size[2], "height": rot_size[3]},
+        "warnings": warnings,
+    }
+
+
+def compare_area(
+    layout: Dict[str, Any],
+    entities: List[Dict[str, Any]],
+    anchor_x: int = 0,
+    anchor_y: int = 0,
+    rotate: int = 0,
+    mirror_x: bool = False,
+) -> Dict[str, Any]:
+    """Compare live entities against the layout's expected cells.
+
+    ``entities`` is the ``entities`` list returned by ``get_game_state``.
+    Only building id + rotation are compared; belt variants are reported separately
+    because the game reports them through the belt component.
+    """
+    expected = layout_to_entities(layout, anchor_x, anchor_y, rotate, mirror_x)
+    want = {(e["x"], e["y"]): e for e in expected["entities"]}
+    got = {(e["x"], e["y"]): e for e in entities}
+
+    missing = [{"x": x, "y": y, "building": spec["building"]} for (x, y), spec in want.items() if (x, y) not in got]
+    wrong = []
+    for (x, y), spec in want.items():
+        live = got.get((x, y))
+        if not live:
+            continue
+        if live.get("building") != spec["building"]:
+            wrong.append({
+                "x": x, "y": y,
+                "expected": spec["building"], "actual": live.get("building"),
+            })
+        elif spec["building"] == "belt" and live.get("direction"):
+            want_dir = ROTATION_TO_DIRECTION[spec["rotation"]]
+            # game reports belt flow direction as right/down/left/up
+            alias = {"right": "east", "down": "south", "left": "west", "up": "north"}
+            if alias.get(live["direction"], live["direction"]) != want_dir:
+                wrong.append({
+                    "x": x, "y": y,
+                    "expected": want_dir, "actual": live["direction"],
+                })
+
+    return {
+        "ok": not missing and not wrong,
+        "checked_cells": len(want),
+        "missing": missing,
+        "mismatched": wrong,
+        "warnings": expected["warnings"],
+    }
