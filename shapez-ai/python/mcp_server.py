@@ -165,6 +165,56 @@ def render_design(design_id: str) -> Dict[str, Any]:
 
 
 @server.tool()
+def get_objectives(session_id: str = "session_primary") -> Dict[str, Any]:
+    """Return the current acceptance criteria: level goal plus hub upgrade steps."""
+    try:
+        from planner.objectives import detect_objectives, summarize
+    except Exception as exc:  # pragma: no cover
+        return {"error": f"objective module unavailable: {exc}", "success": False}
+
+    state = _http_request("/api/rpc", method="POST", data={"action": "get_game_state", "params": {}})
+    upgrades = _http_request("/api/rpc", method="POST", data={"action": "get_upgrades", "params": {}})
+    if state.get("error") or upgrades.get("error"):
+        return {"error": "game unreachable", "state": state.get("error"), "upgrades": upgrades.get("error")}
+    result = detect_objectives(state.get("result") or {}, upgrades.get("result") or {})
+    result["summary"] = summarize(result)
+    return result
+
+
+@server.tool()
+def list_strategies() -> List[Dict[str, Any]]:
+    """List the portable strategy packages stored under knowledge/strategies/profiles."""
+    err = _require_kb()
+    if err:
+        return [err]
+    import json as _json
+    out = []
+    for path in sorted((_kb.KB_ROOT / "strategies" / "profiles").glob("*.json")):
+        try:
+            data = _json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        out.append({
+            "id": data.get("id"), "name": data.get("name"), "style": data.get("style"),
+            "description": data.get("description"), "design_refs": data.get("design_refs", []),
+        })
+    return out
+
+
+@server.tool()
+def get_strategy(strategy_id: str) -> Dict[str, Any]:
+    """Return one strategy package (principles, decision rules, parameters, lessons)."""
+    err = _require_kb()
+    if err:
+        return err
+    import json as _json
+    path = _kb.KB_ROOT / "strategies" / "profiles" / f"{strategy_id}.json"
+    if not path.exists():
+        return {"error": f"strategy '{strategy_id}' not found", "success": False}
+    return _json.loads(path.read_text(encoding="utf-8"))
+
+
+@server.tool()
 def apply_design(
     design_id: str,
     anchor_x: int,

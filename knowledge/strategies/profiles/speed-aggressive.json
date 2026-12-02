@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "id": "speed-aggressive",
+  "name": "速度激进",
+  "style": "speed_aggressive",
+  "description": "以最快通过当前目标为第一优先，允许占地浪费和后续返工。",
+  "principles": [
+    "先满足当前关卡，再考虑复用",
+    "传送带与采矿优先升级，加工设备其次",
+    "宁可多并联一条线，也不要等一条线慢慢跑"
+  ],
+  "decision_rules": [
+    { "when": "目标形状只需 <=2 次切割", "prefer": "单条 mine→cut→rotate→cut 链直连最近 Hub 口", "avoid": "等待 quad cutter 解锁" },
+    { "when": "交付速率低于需求的 60%", "prefer": "复制整条产线到另一个 Hub 口", "avoid": "在瓶颈段插入更多机器" },
+    { "when": "距离矿脉超过 30 格", "prefer": "先用传送带直连，后期再换隧道", "avoid": "一开始就规划地下网络" }
+  ],
+  "parameters": {
+    "belt_lanes": 2,
+    "max_footprint": 64,
+    "cache_burst": false,
+    "prefer_quad_cutter": false
+  },
+  "design_refs": [],
+  "lessons": [
+    "占位：实测后补充，例如“第 6 关用切→转→切 3 步即可，不需要 quad cutter”"
+  ],
+  "source": {
+    "author": "placeholder",
+    "created_at": "2026-12-02",
+    "verified": false
+  }
+}

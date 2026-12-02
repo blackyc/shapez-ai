@@ -36,6 +36,8 @@
 ## 建筑占格（1.5.6 实测）
 
 由 `gMetaBuildingRegistry.getDimensions(variant)` 读出，见 [`building_catalog.json`](building_catalog.json)。
+当前只覆盖 10 个常用建筑；游戏注册表共 29 个 id（含 wire / constant_signal / filter / analyzer / reader / display / lever / wire_tunnel）。
+连上游戏后跑 `python tools/dump_building_catalog.py` 可一次补全。
 校验器与 SVG 预览都按这张表展开占格；90°/270° 时宽高互换。
 
 | 建筑 | 默认 | 其他变体 |

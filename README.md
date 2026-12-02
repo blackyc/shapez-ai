@@ -19,7 +19,10 @@
 - **设计知识库**（新增）：`knowledge/` — 设计元数据 + 可执行布局 + 校验/预览/部署工具，见
   [`knowledge/README.md`](knowledge/README.md) 与 [`docs/shapez_design_knowledge_architecture.md`](docs/shapez_design_knowledge_architecture.md)。
 - **工具链**（新增）：`tools/` — `validate_knowledge.py` / `render_layout.py` / `apply_design.py` /
-  `build_index.py` / `new_design.py`，以及单元测试 `python -m unittest discover -s tools/tests`。
+  `build_index.py` / `new_design.py` / `blueprint_store.py` / `dump_building_catalog.py`，
+  以及单元测试 `python -m unittest discover -s tools/tests`。
+- **社区模组**（新增）：`mods/` — 本项目验证时使用的模组集合与安装说明（`mods/README.md`、`mods/SOURCES.md`）。
+- **策略包**（新增）：`knowledge/strategies/` — 速度激进 / 空间分布 / 传递效率三种可移植 JSON。
 - **Agent 规范**：`docs/shapez_ai_agent_playbook.md`。
 - **安全性**：移除"拥挤时清空全图"的破坏性兜底；写入类 RPC 在暂停状态下默认拒绝；
   知识库部署增加状态/版本/解锁/升级门禁。

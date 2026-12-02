@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "id": "space-efficient",
+  "name": "最佳空间分布",
+  "style": "space_efficient",
+  "description": "以紧凑、可平铺、Hub 周边留出主干通道为第一优先。",
+  "principles": [
+    "Hub 周边 32 格内只放交付相关设施",
+    "同一功能的单元做成固定尺寸，方便贴边复制",
+    "优先使用 2x1 建筑（stacker/mixer/cutter/painter）拼直线"
+  ],
+  "decision_rules": [
+    { "when": "需要堆叠/混合", "prefer": "使用 2x1 单元的直线排布，输入从同侧进", "avoid": "L 形绕线导致占地翻倍" },
+    { "when": "多条线并行", "prefer": "共享主干带，再分流到各单元", "avoid": "每条线各拉一条长带" },
+    { "when": "预留扩展", "prefer": "每个单元右侧留 1 列空带位", "avoid": "把单元贴死在 Hub 壁上" }
+  ],
+  "parameters": {
+    "belt_lanes": 1,
+    "max_footprint": 32,
+    "cache_burst": false,
+    "keep_hub_clear_radius": 32
+  },
+  "design_refs": [],
+  "lessons": [
+    "占位：实测后补充，例如“stacker 实际只占 2x1，比按 3x3 估算省一半空间”"
+  ],
+  "source": {
+    "author": "placeholder",
+    "created_at": "2026-12-02",
+    "verified": false
+  }
+}

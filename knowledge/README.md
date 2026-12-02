@@ -17,6 +17,8 @@ knowledge/
 │       ├── preview.svg    # 由 layout.json 生成，勿手改
 │       ├── reference.png  # 原始参考图（可选，保留来源与许可）
 │       └── README.md      # 人类说明、来源、测试记录
+├── strategies/            # 策略包：速度/空间/吞吐三种风格，可移植 JSON
+├── blueprints/            # 游戏原生蓝图码（最精确的设计载体）
 ├── inbox/                 # 待录入的原始截图/链接（不参与索引）
 ├── index.json             # 由 tools/build_index.py 生成（含 sha256）
 └── ATTRIBUTION.md         # 外部素材署名与许可
