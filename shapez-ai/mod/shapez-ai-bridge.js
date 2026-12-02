@@ -865,7 +865,7 @@ class Mod extends shapez.Mod {
 
         const execMs = Math.round((performance.now() - t0) * 100) / 100;
         this.worldRevision++;
-        this.updateHud("Operating", `已建成 ${placed.length} 个部件（${execMs}ms），版本 ${this.worldRevision}`);
+        this.updateHud("运行中", `已建成 ${placed.length} 个部件（${execMs}ms），版本 ${this.worldRevision}`);
         return {
             success: true,
             placedCount: placed.length,
