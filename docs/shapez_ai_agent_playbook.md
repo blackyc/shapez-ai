@@ -433,6 +433,18 @@ NOT_STARTED
 - `plan_shape_assembly(target)`：把目标拆成单象限原子（每个原子自带 `raw` 矿种 + `chain` 切割/旋转序列 + `needs_painter`），并按 `(layer, quadrant)` 左深顺序生成 `merge_order`，回放必须精确等于目标才返回；`analyze_target_goal` 因此新增 `op_type="assemble"`。
 - 实测：`CgScScCg` → 4 原子 / 3 次 stack（TR、TL 用 Cu 圆 + 绿，BR、BL 用 Su 星 + 青）；`CbCbCbRb:CwCwCwCw` → 8 原子 / 7 次 stack。
 
+#### Painter 实机标定（1.5.6，2026-12-05，`eval_code` 读取，已删除探针）
+
+放置 `painter` @(120,20) rot0 与 @(120,24) rot90 后读回（**slot 是局部坐标，朝向随建筑旋转**）：
+
+- rot0：bounds `[120,20,2,1]`；ejector slots `[[1,0],"right"]`；acceptor slots `[[0,0],"left"], [[1,0],"top"]`。
+  - 形状从西侧进：皮带在 `(119,20)` 朝东 → 进入 `(120,20)`（acceptor `(0,0)` dir left 表示来向为西）。
+  - 颜色从北侧进：皮带在 `(121,19)` 朝南 → 进入 `(121,20)`。
+  - 输出在东侧：ejector `(1,0)` dir right → 目标格 `(122,20)`。
+- rot90：bounds `[120,24,1,2]`；局部 slot 与 rot0 相同，世界坐标按 `pos.rotate90 = (-y,x)`、方向同规则旋转 —— 即 acceptor `(0,0)/left` 变成「从北侧进 `(120,24)`」、`(1,0)/top` 落在 `(120,25)` 从西侧进，ejector `(1,0)/right` 变成朝南出 `(120,26)`。
+- 用途：堆叠装配里每个单色原子需要「切割 → 染色」，painter 的入料口是形状西/色北，所以原子支线必须让形状链从西侧接入、染料支线从北侧接入。
+- 探针脚本 `.scratch/painter_calib.py`（放 2 件 → eval_code 读 slots → delete_batch 清理；eval_code 必须用顶层 `return` 而非 IIFE，否则只回 `{success:true}`）。
+
 未实现（下一步）：router 的 stacker 级联布局 —— rot90 stacker 输入来自西侧 `(X,Y)`/`(X,Y+1)`、输出东侧 `(X+1,Y)`，级联间距 2 格，第 2 条起每条支线用一条东行皮带补位（同 `plan_fanout` 的中间车道规则）。当前 `main.py` 遇到 `assemble` 会明确拒绝建造并 HUD 显示「需要堆叠装配」，不再乱造一条交不了货的线。
 
 ## 5. 人类高效设计参考：如何学习，而不是盲目复制

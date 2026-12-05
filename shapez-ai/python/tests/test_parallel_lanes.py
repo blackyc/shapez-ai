@@ -107,5 +107,34 @@ class TestRecipeReplaysEveryLane(unittest.TestCase):
         self.assertTrue(rebuilt)
 
 
+class TestHubSlotUtilization(unittest.TestCase):
+    """The Hub accepts deliveries on all four sides: 4 slots per side, 16 in total."""
+
+    def setUp(self):
+        self.router = ConveyorRouter()
+
+    def test_all_sixteen_slots_are_distinct_tiles(self):
+        slots = self.router.hub_entry_slots()
+        self.assertEqual(len(slots), 16)
+        self.assertEqual(len({slot for slot, _ in slots}), 16)
+
+    def test_eight_lanes_take_eight_distinct_slots(self):
+        from bridge.protocol import EntitySpec
+
+        def build_one(tile, slot, entry_dir, obstacles):
+            if slot in obstacles:
+                return None
+            return [EntitySpec(building="belt", x=slot[0], y=slot[1], rotation=entry_dir)]
+
+        tiles = [(40, 40 + 3 * index) for index in range(10)]
+        plan = self.router.plan_parallel_lines(build_one, tiles, max_lanes=8)
+        self.assertIsNotNone(plan)
+        specs, lanes = plan
+        self.assertEqual(len(lanes), 8)
+        self.assertEqual(len({tuple(lane["hub_entry"]) for lane in lanes}), 8)
+        self.assertEqual(len({tuple(lane["shape_patch"]) for lane in lanes}), 8)
+        self.assertEqual(len(specs), 8)
+
+
 if __name__ == "__main__":
     unittest.main()

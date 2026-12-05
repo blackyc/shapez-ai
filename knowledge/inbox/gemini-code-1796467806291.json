@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0",
+  "batch": 2,
+  "total_batches": 4,
+  "game": "shapez",
+  "coordinate_system": "top_left_origin_x_right_y_down",
+  "rotation_legend": {
+    "0": "up",
+    "1": "right",
+    "2": "down",
+    "3": "left"
+  },
+  "designs": [
+    {
+      "id": "010",
+      "file": "010_9x2 - 3 colors_2.png",
+      "duplicate_of": "010_9x2 - 3 colors.png",
+      "category": "mixer",
+      "size": { "width": 9, "height": 2 },
+      "summary": "与此前 010 三色并联混色阵列相同，右侧垂直主干线通过多组分离器与地下带向多行混合器分配颜料。"
+    },
+    {
+      "id": "014",
+      "file": "014_original probably by uıǝʍɥɔsɹǝǝW on discord.png",
+      "duplicate_of": null,
+      "category": "mixer",
+      "size": { "width": 4, "height": 6 },
+      "summary": "多级颜料混合组合结构：底部双分离器向上为下方混合器供料，混合产物经地下带与侧向分离器/地下带路由进入上方混合器进一步混色并引出。"
+    },
+    {
+      "id": "025",
+      "file": "025_Shape painter1.png",
+      "duplicate_of": null,
+      "category": "painter",
+      "size": { "width": 5, "height": 5 },
+      "summary": "图形染色器模块：左侧双分离器分流颜料经折返传送带汇入染色器颜料口，图形从左侧进入染色器上色后向右折返向下/向右输出。"
+    },
+    {
+      "id": "026",
+      "file": "026_6x3 Stackable.png",
+      "duplicate_of": null,
+      "category": "stacker_or_painter_tile",
+      "size": { "width": 6, "height": 3 },
+      "summary": "可横向平铺（tileable）的染色/堆叠单元：底部/中部横向总线经分离器向主处理单元供图形与颜料，顶部通过地下带跨线与横向输出带衔接，方便并排阵列扩展。"
+    },
+    {
+      "id": "038",
+      "file": "038_Cutter 2x7.png",
+      "duplicate_of": null,
+      "category": "cutter",
+      "size": { "width": 2, "height": 7 },
+      "summary": "切割器分流布局：左侧分离器向上分流并折返进入切割器，切割后的两半分别通过右侧地下带与横向路径引出。"
+    }
+  ]
+}

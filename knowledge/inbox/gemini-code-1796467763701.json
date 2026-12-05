@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.0",
+  "batch": 1,
+  "total_batches": 4,
+  "game": "shapez",
+  "coordinate_system": "top_left_origin_x_right_y_down",
+  "rotation_legend": {
+    "0": "up",
+    "1": "right",
+    "2": "down",
+    "3": "left"
+  },
+  "designs": [
+    {
+      "id": "001",
+      "file": "001_5x2 mixer_2.png",
+      "duplicate_of": "001_5x2 mixer.png",
+      "category": "mixer",
+      "size": { "width": 5, "height": 2 },
+      "summary": "与上一张 5x2 并联颜料混合器相同，上下横向主干道供料并驱动 5 个并排混合器。"
+    },
+    {
+      "id": "002",
+      "file": "002_6x2Stacker_2.png",
+      "duplicate_of": "002_6x2Stacker.png",
+      "category": "stacker",
+      "size": { "width": 6, "height": 2 },
+      "summary": "与 6x2 堆叠器相同，左侧分流走地下带跨线接上层，主线分流接下层，右侧输出。"
+    },
+    {
+      "id": "003",
+      "file": "003_Shape Combiner_2.png",
+      "duplicate_of": "003_Shape Combiner.png",
+      "category": "stacker",
+      "size": { "width": 5, "height": 5 },
+      "summary": "与 Shape Combiner 相同，左侧上下两组接口向右侧堆叠器供料，折返后向右输出。"
+    },
+    {
+      "id": "004",
+      "file": "004_Cap2ture_2.png",
+      "duplicate_of": "004_Cap2ture.png",
+      "category": "stacker",
+      "size": { "width": 5, "height": 5 },
+      "summary": "与 Cap2ture 相同，右侧纵向总线分流供料至堆叠器上下口，输出向左。"
+    },
+    {
+      "id": "005",
+      "file": "005_3x6Stacker_2.png",
+      "duplicate_of": "005_3x6Stacker.png",
+      "category": "stacker",
+      "size": { "width": 6, "height": 3 },
+      "summary": "与 3x6Stacker 相同，多级分流与地下带对齐时序后向右侧堆叠器供料并向右输出。"
+    },
+    {
+      "id": "006",
+      "file": "006_8x2 mixer level11_2.png",
+      "duplicate_of": "006_8x2 mixer level11.png",
+      "category": "mixer",
+      "size": { "width": 8, "height": 2 },
+      "summary": "与 8x2 mixer level11 相同，左侧混合器配合右侧多组分离器与地下带实现分流与回流。"
+    },
+    {
+      "id": "011",
+      "file": "011_10x2 3-shape Stacker.png",
+      "duplicate_of": null,
+      "category": "stacker",
+      "size": { "width": 10, "height": 2 },
+      "summary": "三级串联三层图形堆叠器（10x2）：左侧两组分离器与地下带分别引出第 1、第 2 层物料，经第一个堆叠器叠合后再与第 3 层输入汇入第二个堆叠器，最终从右侧向上输出。",
+      "key_components": ["splitter", "tunnel_in", "tunnel_out", "stacker", "belt"]
+    }
+  ]
+}

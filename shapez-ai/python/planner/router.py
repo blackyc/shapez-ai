@@ -1495,7 +1495,7 @@ class ConveyorRouter:
         shape_tiles: List[Tuple[int, int]],
         hub_slots: Optional[List[Tuple[Tuple[int, int], int]]] = None,
         obstacles: Optional[Set[Tuple[int, int]]] = None,
-        max_lanes: int = 3,
+        max_lanes: int = 8,
     ) -> Optional[Tuple[List[EntitySpec], List[Dict[str, Any]]]]:
         """Repeat one production line over several patch tiles and hub slots.
 
@@ -1522,7 +1522,10 @@ class ConveyorRouter:
             tile = (int(round(shape_tile[0])), int(round(shape_tile[1])))
             if tile in obs:
                 continue
-            for slot, entry_dir in sorted(slots, key=lambda s: manhattan_distance(tile, s[0]))[:6]:
+            # Every one of the Hub's 16 acceptor slots (4 per side) is usable, so the
+            # candidate list is the whole set: cutting it to 6 made the 7th and later
+            # lanes fail even though free slots existed on the far sides.
+            for slot, entry_dir in sorted(slots, key=lambda s: manhattan_distance(tile, s[0]))[:len(slots)]:
                 if slot in obs:
                     continue
                 try:

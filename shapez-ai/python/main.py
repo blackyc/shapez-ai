@@ -28,6 +28,7 @@ from planner.route_validator import validate_route
 from planner.blueprints import Blueprint, BLUEPRINTS_ROOT
 from planner.design_selector import DesignSelector, RuntimeCompatibility
 from planner.shape_analyzer import ParsedShape, analyze_target_goal, ProductionRequirement
+from planner.upgrades import choose_upgrade_target
 from aiohttp import web
 from supervisor.watchdog import FactoryWatchdog
 from supervisor.session_manager import SessionManager, ReasoningEntry, ActionRecord, ChatMessage
@@ -554,9 +555,11 @@ class ShapezAiOrchestrator:
     # Preflight rejections are recoverable: the reason names the offending tile.
     MAX_PREFLIGHT_RETRIES = 3
     # Painters cost 6s per item, so a single lane caps delivery at ~10/min.
-    # One miner per vein tile (2x2 vein => up to 4) is the cheapest multiplier;
-    # each lane also needs its own hub entry slot, and the hub has 16.
-    PARALLEL_LANES = 3
+    # One miner per vein tile is the cheapest multiplier, and every lane needs its own
+    # hub acceptor slot: the hub accepts on all four sides, 4 slots per side = 16 lanes.
+    # Eight is the practical ceiling (each lane needs its own vein tile and has to be
+    # routed before the plan can be validated).
+    PARALLEL_LANES = 8
 
     @staticmethod
     def _blocked_tile_from_preflight(preflight_res: Optional[Dict[str, Any]]) -> Optional[tuple]:
@@ -719,6 +722,33 @@ class ShapezAiOrchestrator:
                 # 3. Analyze goal requirement (raw vs processed)
                 req = analyze_target_goal(target_shape)
                 logger.info(f"Goal analysis for '{target_shape}': op={req.op_type}, raw={req.raw_shape}, keep_half={req.keep_half}")
+
+                # A goal that needs the stacker cascade cannot be built yet. The Hub stores
+                # every delivery and each upgrade tier unlocks once its shapes are stored,
+                # so supplying an upgrade keeps the factory productive instead of idling,
+                # and belt/miner speed tiers shorten every later line.
+                if req.op_type == "assemble":
+                    upgrade = await self._pick_upgrade_goal(state_data)
+                    if upgrade is not None:
+                        logger.info(
+                            f"Level goal '{target_shape}' needs stacked quadrants; supplying "
+                            f"upgrade '{upgrade['kind']}' instead: {upgrade['shape']} "
+                            f"{upgrade['stored']}/{upgrade['amount']}."
+                        )
+                        await self.server.call("set_hud_status", {
+                            "status": "升级供给",
+                            "thought": (
+                                f"关卡目标「{target_shape}」需要堆叠装配（尚未实现），"
+                                f"先为「{upgrade['kind']}」升级持续供给 {upgrade['shape']}："
+                                f"{upgrade['stored']}/{upgrade['amount']}。"
+                            ),
+                        })
+                        target_shape = upgrade["shape"]
+                        req = analyze_target_goal(target_shape)
+                        logger.info(
+                            f"Upgrade goal analysis for '{target_shape}': op={req.op_type}, "
+                            f"raw={req.raw_shape}"
+                        )
 
                 # Clean up registered active lines from previous levels if obsolete
                 active_lines = self.session_mgr.get_active_lines(sid)
@@ -1501,6 +1531,20 @@ class ShapezAiOrchestrator:
             if ordered:
                 candidates.append((coords(ordered[0]), pa, pb))
         return candidates
+
+    async def _pick_upgrade_goal(self, state_data) -> Optional[Dict[str, Any]]:
+        """Picks the pending upgrade the current map can actually supply."""
+        try:
+            payload = await self.server.call("get_upgrades")
+        except Exception as exc:
+            logger.debug(f"get_upgrades unavailable for upgrade goal: {exc}")
+            return None
+        if isinstance(payload, dict) and isinstance(payload.get("result"), dict):
+            payload = payload["result"]
+        patches = state_data.get("patches") or []
+        shapes = {p.get("item") for p in patches if p.get("type") == "shape"}
+        has_color = any(p.get("type") == "color" for p in patches)
+        return choose_upgrade_target(payload, shapes, has_color)
 
     async def _select_kb_design(self, sid, target_shape, req, state_data):
         """Search the knowledge base for a deployable design (audit F1)."""

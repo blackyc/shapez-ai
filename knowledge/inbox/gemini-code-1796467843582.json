@@ -1,0 +1,47 @@
+{
+  "schema_version": "1.0",
+  "batch": 4,
+  "total_batches": 4,
+  "game": "shapez",
+  "coordinate_system": "top_left_origin_x_right_y_down",
+  "rotation_legend": {
+    "0": "up",
+    "1": "right",
+    "2": "down",
+    "3": "left"
+  },
+  "designs": [
+    {
+      "id": "023",
+      "file": "023_7x14.png",
+      "duplicate_of": null,
+      "category": "painter_array",
+      "size": { "width": 7, "height": 14 },
+      "summary": "多组双染色器垂直阵列：左侧纵向主干线经多级分离器分配至多组上下配对的染色器，染色结果统一汇入右侧垂直主干道向上输出，地下带用于跨线与错层供料。"
+    },
+    {
+      "id": "027",
+      "file": "027_5x4 double painter by jwolfie78.png",
+      "duplicate_of": null,
+      "category": "double_painter",
+      "size": { "width": 5, "height": 4 },
+      "summary": "5x4 双染色器模块：左侧分流进料、底部多级分流与地下带供料，染色器并行处理双路输入后向上折返并从右上侧接入纵向输出干道。"
+    },
+    {
+      "id": "028",
+      "file": "028_6x4 Stackable without Compact Splitters by Vystel.png",
+      "duplicate_of": null,
+      "category": "double_painter",
+      "size": { "width": 6, "height": 4 },
+      "summary": "无紧凑型分离器（Compact Splitters）版本的 6x4 可平铺染色模块：利用常规分离器与地下带完成分流、跨线与染色供料，右侧向上折返并向左输出。"
+    },
+    {
+      "id": "029",
+      "file": "029_9x3 Stackable without Compact Splitters by Vystel.png",
+      "duplicate_of": null,
+      "category": "double_painter",
+      "size": { "width": 9, "height": 3 },
+      "summary": "无紧凑型分离器版本的 9x3 可平铺染色模块：纵向多级分离器与地下带配合染色器完成分流与跨线，底部输出并向左汇入横向传送带。"
+    }
+  ]
+}

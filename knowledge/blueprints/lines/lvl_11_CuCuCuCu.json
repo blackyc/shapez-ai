@@ -1,0 +1,405 @@
+{
+  "schema_version": 1,
+  "name": "lvl_11_CuCuCuCu",
+  "origin": {
+    "x": -11,
+    "y": -4
+  },
+  "entity_count": 47,
+  "meta": {
+    "level": 11,
+    "target_shape": "CuCuCuCu",
+    "op": "raw",
+    "plan_action": "mine_and_deliver_CuCuCuCu",
+    "hub_entry": [
+      -3,
+      1
+    ],
+    "entities": 47
+  },
+  "entities": [
+    {
+      "building": "miner",
+      "x": 1,
+      "y": 10,
+      "rotation": 0,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 1,
+      "y": 9,
+      "rotation": 0,
+      "rotationVariant": 1,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 0,
+      "y": 9,
+      "rotation": 270,
+      "rotationVariant": 1,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 0,
+      "y": 10,
+      "rotation": 180,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 0,
+      "y": 11,
+      "rotation": 180,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 0,
+      "y": 12,
+      "rotation": 180,
+      "rotationVariant": 1,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 1,
+      "y": 12,
+      "rotation": 90,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 2,
+      "y": 12,
+      "rotation": 90,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 3,
+      "y": 12,
+      "rotation": 90,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 4,
+      "y": 12,
+      "rotation": 90,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 5,
+      "y": 12,
+      "rotation": 90,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 6,
+      "y": 12,
+      "rotation": 90,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 7,
+      "y": 12,
+      "rotation": 90,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 8,
+      "y": 12,
+      "rotation": 90,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 9,
+      "y": 12,
+      "rotation": 90,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 10,
+      "y": 12,
+      "rotation": 90,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 11,
+      "y": 12,
+      "rotation": 90,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 12,
+      "y": 12,
+      "rotation": 90,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 13,
+      "y": 12,
+      "rotation": 90,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 14,
+      "y": 12,
+      "rotation": 90,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 15,
+      "y": 12,
+      "rotation": 90,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 16,
+      "y": 12,
+      "rotation": 90,
+      "rotationVariant": 1,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 16,
+      "y": 11,
+      "rotation": 0,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 16,
+      "y": 10,
+      "rotation": 0,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 16,
+      "y": 9,
+      "rotation": 0,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 16,
+      "y": 8,
+      "rotation": 0,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 16,
+      "y": 7,
+      "rotation": 0,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 16,
+      "y": 6,
+      "rotation": 0,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 16,
+      "y": 5,
+      "rotation": 0,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 16,
+      "y": 4,
+      "rotation": 0,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 16,
+      "y": 3,
+      "rotation": 0,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 16,
+      "y": 2,
+      "rotation": 0,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 16,
+      "y": 1,
+      "rotation": 0,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 16,
+      "y": 0,
+      "rotation": 0,
+      "rotationVariant": 1,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 15,
+      "y": 0,
+      "rotation": 270,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 14,
+      "y": 0,
+      "rotation": 270,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 13,
+      "y": 0,
+      "rotation": 270,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 12,
+      "y": 0,
+      "rotation": 270,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 11,
+      "y": 0,
+      "rotation": 270,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 10,
+      "y": 0,
+      "rotation": 270,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 9,
+      "y": 0,
+      "rotation": 270,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 8,
+      "y": 0,
+      "rotation": 270,
+      "rotationVariant": 1,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 8,
+      "y": 1,
+      "rotation": 180,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 8,
+      "y": 2,
+      "rotation": 180,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 8,
+      "y": 3,
+      "rotation": 180,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 8,
+      "y": 4,
+      "rotation": 180,
+      "variant": "default",
+      "layer": "regular"
+    },
+    {
+      "building": "belt",
+      "x": 8,
+      "y": 5,
+      "rotation": 180,
+      "rotationVariant": 1,
+      "variant": "default",
+      "layer": "regular"
+    }
+  ]
+}

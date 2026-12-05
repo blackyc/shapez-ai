@@ -1,0 +1,47 @@
+{
+  "schema_version": "1.0",
+  "batch": 3,
+  "total_batches": 4,
+  "game": "shapez",
+  "coordinate_system": "top_left_origin_x_right_y_down",
+  "rotation_legend": {
+    "0": "up",
+    "1": "right",
+    "2": "down",
+    "3": "left"
+  },
+  "designs": [
+    {
+      "id": "018",
+      "file": "018_probably original_ design by freact.png",
+      "duplicate_of": null,
+      "category": "stacker",
+      "size": { "width": 5, "height": 5 },
+      "summary": "多级堆叠组合模块：左侧上下及中部多组分离器分流供料，经地下带与多个堆叠器串联叠合后汇入右侧垂直主线，底部经分离器引出。"
+    },
+    {
+      "id": "021",
+      "file": "021_4x4 painter (dark).png",
+      "duplicate_of": null,
+      "category": "painter",
+      "size": { "width": 4, "height": 4 },
+      "summary": "4x4 紧凑型染色器模块：顶部横向供料经分离器向下进入染色器颜料口，左侧图形输入经分离器接入染色器，上色后向右折返并经底部横向主线/分离器输出。"
+    },
+    {
+      "id": "112",
+      "file": "112_Selector.png",
+      "duplicate_of": null,
+      "category": "filter_selector",
+      "size": { "width": 3, "height": 5 },
+      "summary": "多路图形筛选汇流结构：4 条横向输入传送带分别接入过滤器（Filter），符合条件（右侧/通过口）的图形汇入右侧垂直主干道向上输送，不符合条件（红色 X 废弃口）向下丢弃。"
+    },
+    {
+      "id": "123",
+      "file": "123_Efficient Rotator CCW.png",
+      "duplicate_of": null,
+      "category": "rotator",
+      "size": { "width": 4, "height": 2 },
+      "summary": "双路并联高效逆时针旋转器（CCW）模块：输入经左侧分离器分流至上下两个逆时针旋转器并行旋转，再由右侧分离器合并回主干道以提升吞吐。"
+    }
+  ]
+}
