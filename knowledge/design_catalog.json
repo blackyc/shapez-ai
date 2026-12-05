@@ -1,0 +1,374 @@
+{
+  "schema_version": "1.0",
+  "generated_by": "tools/ingest_inbox.py",
+  "source": "knowledge/inbox/*.json",
+  "count": 20,
+  "designs": [
+    {
+      "id": "038",
+      "file": "038_Cutter 2x7.png",
+      "duplicate_of": null,
+      "category": "cutter",
+      "size": {
+        "width": 2,
+        "height": 7
+      },
+      "summary": "切割器分流布局：左侧分离器向上分流并折返进入切割器，切割后的两半分别通过右侧地下带与横向路径引出。",
+      "batch": 2,
+      "batch_file": "gemini-code-1796467806291.json",
+      "width": 2,
+      "height": 7,
+      "tiles": 14,
+      "is_duplicate": false,
+      "key_components": []
+    },
+    {
+      "id": "027",
+      "file": "027_5x4 double painter by jwolfie78.png",
+      "duplicate_of": null,
+      "category": "double_painter",
+      "size": {
+        "width": 5,
+        "height": 4
+      },
+      "summary": "5x4 双染色器模块：左侧分流进料、底部多级分流与地下带供料，染色器并行处理双路输入后向上折返并从右上侧接入纵向输出干道。",
+      "batch": 4,
+      "batch_file": "gemini-code-1796467843582.json",
+      "width": 5,
+      "height": 4,
+      "tiles": 20,
+      "is_duplicate": false,
+      "key_components": []
+    },
+    {
+      "id": "028",
+      "file": "028_6x4 Stackable without Compact Splitters by Vystel.png",
+      "duplicate_of": null,
+      "category": "double_painter",
+      "size": {
+        "width": 6,
+        "height": 4
+      },
+      "summary": "无紧凑型分离器（Compact Splitters）版本的 6x4 可平铺染色模块：利用常规分离器与地下带完成分流、跨线与染色供料，右侧向上折返并向左输出。",
+      "batch": 4,
+      "batch_file": "gemini-code-1796467843582.json",
+      "width": 6,
+      "height": 4,
+      "tiles": 24,
+      "is_duplicate": false,
+      "key_components": []
+    },
+    {
+      "id": "029",
+      "file": "029_9x3 Stackable without Compact Splitters by Vystel.png",
+      "duplicate_of": null,
+      "category": "double_painter",
+      "size": {
+        "width": 9,
+        "height": 3
+      },
+      "summary": "无紧凑型分离器版本的 9x3 可平铺染色模块：纵向多级分离器与地下带配合染色器完成分流与跨线，底部输出并向左汇入横向传送带。",
+      "batch": 4,
+      "batch_file": "gemini-code-1796467843582.json",
+      "width": 9,
+      "height": 3,
+      "tiles": 27,
+      "is_duplicate": false,
+      "key_components": []
+    },
+    {
+      "id": "112",
+      "file": "112_Selector.png",
+      "duplicate_of": null,
+      "category": "filter_selector",
+      "size": {
+        "width": 3,
+        "height": 5
+      },
+      "summary": "多路图形筛选汇流结构：4 条横向输入传送带分别接入过滤器（Filter），符合条件（右侧/通过口）的图形汇入右侧垂直主干道向上输送，不符合条件（红色 X 废弃口）向下丢弃。",
+      "batch": 3,
+      "batch_file": "gemini-code-1796467824825.json",
+      "width": 3,
+      "height": 5,
+      "tiles": 15,
+      "is_duplicate": false,
+      "key_components": []
+    },
+    {
+      "id": "001",
+      "file": "001_5x2 mixer_2.png",
+      "duplicate_of": "001_5x2 mixer.png",
+      "category": "mixer",
+      "size": {
+        "width": 5,
+        "height": 2
+      },
+      "summary": "与上一张 5x2 并联颜料混合器相同，上下横向主干道供料并驱动 5 个并排混合器。",
+      "batch": 1,
+      "batch_file": "gemini-code-1796467763701.json",
+      "width": 5,
+      "height": 2,
+      "tiles": 10,
+      "is_duplicate": true,
+      "key_components": []
+    },
+    {
+      "id": "006",
+      "file": "006_8x2 mixer level11_2.png",
+      "duplicate_of": "006_8x2 mixer level11.png",
+      "category": "mixer",
+      "size": {
+        "width": 8,
+        "height": 2
+      },
+      "summary": "与 8x2 mixer level11 相同，左侧混合器配合右侧多组分离器与地下带实现分流与回流。",
+      "batch": 1,
+      "batch_file": "gemini-code-1796467763701.json",
+      "width": 8,
+      "height": 2,
+      "tiles": 16,
+      "is_duplicate": true,
+      "key_components": []
+    },
+    {
+      "id": "010",
+      "file": "010_9x2 - 3 colors_2.png",
+      "duplicate_of": "010_9x2 - 3 colors.png",
+      "category": "mixer",
+      "size": {
+        "width": 9,
+        "height": 2
+      },
+      "summary": "与此前 010 三色并联混色阵列相同，右侧垂直主干线通过多组分离器与地下带向多行混合器分配颜料。",
+      "batch": 2,
+      "batch_file": "gemini-code-1796467806291.json",
+      "width": 9,
+      "height": 2,
+      "tiles": 18,
+      "is_duplicate": true,
+      "key_components": []
+    },
+    {
+      "id": "014",
+      "file": "014_original probably by uıǝʍɥɔsɹǝǝW on discord.png",
+      "duplicate_of": null,
+      "category": "mixer",
+      "size": {
+        "width": 4,
+        "height": 6
+      },
+      "summary": "多级颜料混合组合结构：底部双分离器向上为下方混合器供料，混合产物经地下带与侧向分离器/地下带路由进入上方混合器进一步混色并引出。",
+      "batch": 2,
+      "batch_file": "gemini-code-1796467806291.json",
+      "width": 4,
+      "height": 6,
+      "tiles": 24,
+      "is_duplicate": false,
+      "key_components": []
+    },
+    {
+      "id": "021",
+      "file": "021_4x4 painter (dark).png",
+      "duplicate_of": null,
+      "category": "painter",
+      "size": {
+        "width": 4,
+        "height": 4
+      },
+      "summary": "4x4 紧凑型染色器模块：顶部横向供料经分离器向下进入染色器颜料口，左侧图形输入经分离器接入染色器，上色后向右折返并经底部横向主线/分离器输出。",
+      "batch": 3,
+      "batch_file": "gemini-code-1796467824825.json",
+      "width": 4,
+      "height": 4,
+      "tiles": 16,
+      "is_duplicate": false,
+      "key_components": []
+    },
+    {
+      "id": "025",
+      "file": "025_Shape painter1.png",
+      "duplicate_of": null,
+      "category": "painter",
+      "size": {
+        "width": 5,
+        "height": 5
+      },
+      "summary": "图形染色器模块：左侧双分离器分流颜料经折返传送带汇入染色器颜料口，图形从左侧进入染色器上色后向右折返向下/向右输出。",
+      "batch": 2,
+      "batch_file": "gemini-code-1796467806291.json",
+      "width": 5,
+      "height": 5,
+      "tiles": 25,
+      "is_duplicate": false,
+      "key_components": []
+    },
+    {
+      "id": "023",
+      "file": "023_7x14.png",
+      "duplicate_of": null,
+      "category": "painter_array",
+      "size": {
+        "width": 7,
+        "height": 14
+      },
+      "summary": "多组双染色器垂直阵列：左侧纵向主干线经多级分离器分配至多组上下配对的染色器，染色结果统一汇入右侧垂直主干道向上输出，地下带用于跨线与错层供料。",
+      "batch": 4,
+      "batch_file": "gemini-code-1796467843582.json",
+      "width": 7,
+      "height": 14,
+      "tiles": 98,
+      "is_duplicate": false,
+      "key_components": []
+    },
+    {
+      "id": "123",
+      "file": "123_Efficient Rotator CCW.png",
+      "duplicate_of": null,
+      "category": "rotator",
+      "size": {
+        "width": 4,
+        "height": 2
+      },
+      "summary": "双路并联高效逆时针旋转器（CCW）模块：输入经左侧分离器分流至上下两个逆时针旋转器并行旋转，再由右侧分离器合并回主干道以提升吞吐。",
+      "batch": 3,
+      "batch_file": "gemini-code-1796467824825.json",
+      "width": 4,
+      "height": 2,
+      "tiles": 8,
+      "is_duplicate": false,
+      "key_components": []
+    },
+    {
+      "id": "002",
+      "file": "002_6x2Stacker_2.png",
+      "duplicate_of": "002_6x2Stacker.png",
+      "category": "stacker",
+      "size": {
+        "width": 6,
+        "height": 2
+      },
+      "summary": "与 6x2 堆叠器相同，左侧分流走地下带跨线接上层，主线分流接下层，右侧输出。",
+      "batch": 1,
+      "batch_file": "gemini-code-1796467763701.json",
+      "width": 6,
+      "height": 2,
+      "tiles": 12,
+      "is_duplicate": true,
+      "key_components": []
+    },
+    {
+      "id": "003",
+      "file": "003_Shape Combiner_2.png",
+      "duplicate_of": "003_Shape Combiner.png",
+      "category": "stacker",
+      "size": {
+        "width": 5,
+        "height": 5
+      },
+      "summary": "与 Shape Combiner 相同，左侧上下两组接口向右侧堆叠器供料，折返后向右输出。",
+      "batch": 1,
+      "batch_file": "gemini-code-1796467763701.json",
+      "width": 5,
+      "height": 5,
+      "tiles": 25,
+      "is_duplicate": true,
+      "key_components": []
+    },
+    {
+      "id": "004",
+      "file": "004_Cap2ture_2.png",
+      "duplicate_of": "004_Cap2ture.png",
+      "category": "stacker",
+      "size": {
+        "width": 5,
+        "height": 5
+      },
+      "summary": "与 Cap2ture 相同，右侧纵向总线分流供料至堆叠器上下口，输出向左。",
+      "batch": 1,
+      "batch_file": "gemini-code-1796467763701.json",
+      "width": 5,
+      "height": 5,
+      "tiles": 25,
+      "is_duplicate": true,
+      "key_components": []
+    },
+    {
+      "id": "005",
+      "file": "005_3x6Stacker_2.png",
+      "duplicate_of": "005_3x6Stacker.png",
+      "category": "stacker",
+      "size": {
+        "width": 6,
+        "height": 3
+      },
+      "summary": "与 3x6Stacker 相同，多级分流与地下带对齐时序后向右侧堆叠器供料并向右输出。",
+      "batch": 1,
+      "batch_file": "gemini-code-1796467763701.json",
+      "width": 6,
+      "height": 3,
+      "tiles": 18,
+      "is_duplicate": true,
+      "key_components": []
+    },
+    {
+      "id": "011",
+      "file": "011_10x2 3-shape Stacker.png",
+      "duplicate_of": null,
+      "category": "stacker",
+      "size": {
+        "width": 10,
+        "height": 2
+      },
+      "summary": "三级串联三层图形堆叠器（10x2）：左侧两组分离器与地下带分别引出第 1、第 2 层物料，经第一个堆叠器叠合后再与第 3 层输入汇入第二个堆叠器，最终从右侧向上输出。",
+      "key_components": [
+        "splitter",
+        "tunnel_in",
+        "tunnel_out",
+        "stacker",
+        "belt"
+      ],
+      "batch": 1,
+      "batch_file": "gemini-code-1796467763701.json",
+      "width": 10,
+      "height": 2,
+      "tiles": 20,
+      "is_duplicate": false
+    },
+    {
+      "id": "018",
+      "file": "018_probably original_ design by freact.png",
+      "duplicate_of": null,
+      "category": "stacker",
+      "size": {
+        "width": 5,
+        "height": 5
+      },
+      "summary": "多级堆叠组合模块：左侧上下及中部多组分离器分流供料，经地下带与多个堆叠器串联叠合后汇入右侧垂直主线，底部经分离器引出。",
+      "batch": 3,
+      "batch_file": "gemini-code-1796467824825.json",
+      "width": 5,
+      "height": 5,
+      "tiles": 25,
+      "is_duplicate": false,
+      "key_components": []
+    },
+    {
+      "id": "026",
+      "file": "026_6x3 Stackable.png",
+      "duplicate_of": null,
+      "category": "stacker_or_painter_tile",
+      "size": {
+        "width": 6,
+        "height": 3
+      },
+      "summary": "可横向平铺（tileable）的染色/堆叠单元：底部/中部横向总线经分离器向主处理单元供图形与颜料，顶部通过地下带跨线与横向输出带衔接，方便并排阵列扩展。",
+      "batch": 2,
+      "batch_file": "gemini-code-1796467806291.json",
+      "width": 6,
+      "height": 3,
+      "tiles": 18,
+      "is_duplicate": false,
+      "key_components": []
+    }
+  ]
+}

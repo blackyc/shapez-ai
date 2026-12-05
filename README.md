@@ -30,6 +30,53 @@
 > 目录结构在原有基础上新增 `knowledge/`、`tools/`、`docs/`；原有 `shapez-ai/mod`、`shapez-ai/python`
 > 仍是运行时主体。
 
+- **生产引擎（本 fork 重写）**：`shapez-ai/python/planner/`
+  - `shape_analyzer`：目标形状分诊为 `raw / cut / chain / paint / mix_and_paint / cut_and_paint / assemble`。
+    `chain` 支持多段「切割 → 旋转 → 切割」（如第 6 关 `Cu------`）；`assemble` 把多象限/多层目标
+    拆成单象限原子并给出堆叠顺序（第 11 关 `CgScScCg` = 4 原子 / 3 次堆叠，第 12 关 = 8 原子 / 7 次堆叠）。
+  - `router`：A* 布线 + 全部 16 个 Hub 收货口 + 并行产线 `plan_parallel_lines`（每格矿脉一台矿工、
+    各自独立产线与 Hub 口）。隧道配对（sender `variant=0` / receiver 同朝向 `variant=1`）、
+    分割/合流器（`plan_fanout`、`plan_splitter`/`plan_merger`，侧向带朝向已实机标定）、
+    建筑占地 `footprint_tiles`（四朝向实测）。
+  - `route_validator`：把计划当有向图静态校验——死路皮带、来向不符、机器输出无人接收、
+    占地重叠、压 Hub、未配对隧道——在 preflight 之前拦住"能放但会堵死"的线。
+  - `design_selector`：知识库设计优先，输入 GameState + 目标 + 解锁 + 升级 + 障碍，
+    返回候选与**不匹配原因**（输出形状不符、缺建筑、矿工未落在矿点、落点冲突），无合适设计才回退程序化生成。
+  - `blueprints`：线路建成后自动归档为可复用蓝图（`knowledge/blueprints/lines/`）。
+  - `upgrades`：升级目标与关卡目标并列驱动——关卡目标暂时造不出来时，自动为最便宜的、本图矿脉可
+    供的升级持续供料（Hub 存储是累加的，升级只看存储量）。
+- **Watchdog 修复必须是「重放同一配方」**：产线注册时保存 plan recipe（含每条车道、染料对、链、
+  堆叠顺序），修复时重放该配方而不是降级成「矿工→Hub」，并按机器节拍估算首件出厂时间，
+  避免健康产线被误判卡住后反复重建。
+- **设计图录工具**（新增）：`tools/ingest_inbox.py` — 把 `knowledge/inbox/*.json`（截图布局的
+  尺寸/部件/说明）合并校验为 `knowledge/design_catalog.json` + `design_catalog.md`，
+  测试 `python -m unittest tools.tests.test_ingest_inbox`。
+
+## 快速上手 / How to use
+
+```powershell
+# 1) 安装游戏内桥接 mod（会写入 shapez 安装目录，需关闭游戏）
+.\install_mod.ps1                       # 或双击 install_mod.bat
+
+# 2) 启动编排器（默认 ws/http 8765，游戏内 mod 会自动重连）
+cd shapez-ai\python; python main.py --port 8765
+
+# 3) 打开游戏并进入存档，HUD 会显示 "SHAPEZ AI N-0.3.0"
+#    暂停/恢复：HUD 按钮，或
+curl -X POST http://127.0.0.1:8765/api/pause -d '{"paused": false}' -H 'Content-Type: application/json'
+```
+
+关键 HTTP 接口（`http://127.0.0.1:8765`）：`/api/session`、`/api/current_state`、
+`/api/pause`、`/api/plan`、`/api/history`、`/api/monitor`、`/api/upgrades`，
+以及通用 RPC `POST /api/rpc {"action": ..., "params": {...}, "timeout": 15}`。
+
+测试：
+
+```powershell
+cd shapez-ai\python; python -m unittest discover -s tests -t .   # 编排器/规划器
+python -m unittest discover -s tools\tests                        # 知识库工具
+```
+
 ---
 
 ## Ключевые возможности
