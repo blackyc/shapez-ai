@@ -45,7 +45,7 @@ class LLMClient:
         }
 
         t0 = time.perf_counter()
-        async with httpx.AsyncClient(timeout=self.timeout) as client:
+        async with httpx.AsyncClient(timeout=self.timeout, trust_env=self._trust_env()) as client:
             resp = await client.post(
                 f"{self.base_url}/chat/completions",
                 headers=headers,
@@ -75,6 +75,31 @@ class LLMClient:
             "timestamp": time.time()
         }
         return plan_dict
+
+    def _trust_env(self) -> bool:
+        """Never route loopback calls through the system proxy.
+
+        A local inference server (the default 127.0.0.1:18088) is reached directly;
+        honouring HTTP_PROXY/NO_PROXY there only adds failure modes - Windows setups
+        with a bracketed NO_PROXY entry such as "[::1]" make httpx raise
+        "Invalid port: ':1]'" before the request is even attempted.
+        """
+        if not self._is_loopback_host():
+            return True
+        # Still honour an explicit HTTPS_PROXY for loopback? No: local means local.
+        return False
+
+    def _is_loopback_host(self) -> bool:
+        host = self.base_url
+        if "://" in host:
+            host = host.split("://", 1)[1]
+        host = host.split("/", 1)[0]
+        if host.startswith("["):
+            host = host[: host.find("]") + 1] if "]" in host else host
+        elif ":" in host:
+            host = host.split(":", 1)[0]
+        host = host.strip().lower()
+        return host in {"localhost", "127.0.0.1", "[::1]", "::1", "0.0.0.0"}
 
     def _extract_json(self, text: str) -> Dict[str, Any]:
         text = text.strip()

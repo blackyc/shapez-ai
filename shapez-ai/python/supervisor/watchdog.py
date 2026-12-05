@@ -20,6 +20,42 @@ except (ImportError, ValueError):
 
 logger = logging.getLogger("ShapezAI.Watchdog")
 
+# Seconds a single item needs to pass one machine (game: globalConfig.buildingSpeeds).
+# Cutter 0.25 items/s, painter 1/6 items/s, mixer 1/3 items/s, stacker 1/8 items/s.
+MACHINE_SECONDS: Dict[str, float] = {
+    "miner": 4.0,
+    "cutter": 4.0,
+    "painter": 6.0,
+    "mixer": 3.0,
+    "stacker": 8.0,
+    "rotater": 1.0,
+    "balancer": 0.5,
+    "trash": 0.0,
+    "storage": 0.0,
+}
+
+BELT_TILES_PER_SECOND = 2.0
+
+
+def estimate_transit_seconds(entities: List[Any]) -> float:
+    """Estimate how long the *first* item needs from the patch to the Hub.
+
+    The old estimate was Manhattan distance / 2, which ignores processing time
+    entirely: a level 8 cut & paint line needs cut (4s) + paint (6s) + ~30 belt
+    tiles of travel, so the first delivery lands far later than the estimate and
+    the watchdog "repaired" a perfectly healthy line before it could ever deliver.
+    """
+    machine_time = 0.0
+    belts = 0
+    for spec in entities or []:
+        building = getattr(spec, "building", None)
+        if building == "belt":
+            belts += 1
+        elif building in MACHINE_SECONDS:
+            machine_time += MACHINE_SECONDS[building]
+    belt_time = belts / BELT_TILES_PER_SECOND
+    return max(8.0, (machine_time + belt_time) * 1.5 + 4.0)
+
 class ProductionLine:
     def __init__(
         self,
@@ -27,9 +63,11 @@ class ProductionLine:
         target_shape: str,
         patch_tile: Tuple[int, int],
         entities: List[EntitySpec],
-        hub_slot: Optional[Tuple[int, int]] = None
+        hub_slot: Optional[Tuple[int, int]] = None,
+        recipe: Optional[Dict[str, Any]] = None
     ):
         self.line_id = line_id
+        self.recipe = recipe
         self.target_shape = target_shape
         self.patch_tile = patch_tile
         self.hub_slot = hub_slot or (0, 0)
@@ -45,10 +83,10 @@ class ProductionLine:
         self.status: str = "transit_in_progress"
         self.last_issue: Optional[str] = None
 
-        # Calculate estimated transit time based on Manhattan distance and conveyor speed (~2 tiles/s)
+        # Transit latency comes from the pipeline itself (machines + belt length), with
+        # the Manhattan distance kept only as a lower bound for trivial lines.
         dist = manhattan_distance(self.patch_tile, self.hub_slot)
-        # Minimum 4s, distance / 2.0 + 3.0s buffer
-        self.transit_time_est: float = max(4.0, (dist / 2.0) + 3.0)
+        self.transit_time_est: float = max(estimate_transit_seconds(entities), dist / 2.0 + 3.0)
 
     def contains_tile(self, tile: Tuple[int, int]) -> bool:
         return tile in self.entity_map
@@ -82,10 +120,11 @@ class FactoryWatchdog:
         target_shape: str,
         patch_tile: Tuple[int, int],
         entities: List[EntitySpec],
-        hub_slot: Optional[Tuple[int, int]] = None
+        hub_slot: Optional[Tuple[int, int]] = None,
+        recipe: Optional[Dict[str, Any]] = None
     ) -> ProductionLine:
         """Register a newly built production line for closed-loop monitoring."""
-        line = ProductionLine(line_id, target_shape, patch_tile, entities, hub_slot)
+        line = ProductionLine(line_id, target_shape, patch_tile, entities, hub_slot, recipe)
         self.lines[line_id] = line
         logger.info(
             f"[Watchdog] Registered production line '{line_id}' with {len(entities)} components. "
@@ -385,20 +424,37 @@ class FactoryWatchdog:
                                 "executionTimeMs": exec_ms
                             }
 
-                # Strategy 2: Full re-route from patch to nearest free Hub slot
-                logger.info(f"[Watchdog] Strategy 2: Re-planning full path from patch {line.patch_tile}...")
+                # Strategy 2: rebuild the *same* pipeline from its recipe.
+                #
+                # The previous implementation re-routed every line as "miner -> hub".
+                # For a cut & paint line that produced a perfectly valid belt run which
+                # delivered the raw shape, so the goal never advanced, the stall
+                # persisted, and every repair made the map worse. A line without a
+                # recipe (e.g. a knowledge-base design) cannot be rebuilt here and must
+                # escalate to a full replan instead of being silently downgraded.
+                if not getattr(line, "recipe", None):
+                    logger.warning(
+                        "[Watchdog] Line '%s' has no plan recipe; refusing to re-route it as a raw run.",
+                        line.line_id,
+                    )
+                    return {"success": False, "error": "no_replan_recipe"}
+
+                logger.info(f"[Watchdog] Strategy 2: Rebuilding line from recipe {line.recipe.get('op')}...")
                 old_coords = [{"x": x, "y": y} for (x, y) in line.entity_map.keys()]
                 if old_coords:
                     await ws_server.call("delete_batch", {"coords": old_coords})
 
-                clear_obstacles = all_obstacles - set(line.entity_map.keys())
-                hub_slot, entry_dir = self.router.find_nearest_hub_slot(line.patch_tile, obstacles=clear_obstacles)
-                new_specs = self.router.plan_miner_and_conveyor(
-                    line.patch_tile,
-                    hub_slot,
-                    entry_dir,
-                    clear_obstacles
+                fresh_state = await ws_server.call("get_game_state")
+                clear_obstacles = self.router.obstacles_from_entities(
+                    (fresh_state or {}).get("entities") or []
                 )
+                hub_slot, entry_dir = self.router.find_nearest_hub_slot(
+                    line.patch_tile, obstacles=clear_obstacles
+                )
+                recipe = dict(line.recipe)
+                recipe["hub_entry"] = hub_slot
+                recipe["entry_dir"] = entry_dir
+                new_specs = self.router.build_from_recipe(recipe, clear_obstacles)
 
                 if not new_specs:
                     return {"success": False, "error": "No valid re-route path found"}

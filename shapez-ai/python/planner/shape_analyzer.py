@@ -4,6 +4,7 @@ Author: QXIK_mIJ
 License: Apache License 2.0
 """
 
+from collections import deque
 from typing import List, Tuple, Dict, Any, Optional
 
 SUB_SHAPES = {"C": "Circle", "R": "Rectangle", "S": "Star", "W": "Windmill", "-": "Empty"}
@@ -130,14 +131,257 @@ class ProductionRequirement:
         keep_half: Optional[int] = None,
         rotation: int = 0,
         color: Optional[str] = None,
-        color_mix: Optional[Tuple[str, str]] = None
+        color_mix: Optional[Tuple[str, str]] = None,
+        chain: Optional[List[Dict[str, Any]]] = None,
+        assembly: Optional[Dict[str, Any]] = None
     ):
-        self.op_type = op_type  # "raw", "cut", "paint", "mix_and_paint", "cut_and_paint"
+        # "raw", "cut", "paint", "mix_and_paint", "cut_and_paint", "chain", "assemble"
+        # "chain" = multi-stage cut/rotate pipeline that a single cutter cannot reach
+        # "assemble" = several coloured quadrant shapes fused by stackers
+        self.op_type = op_type
         self.raw_shape = raw_shape
         self.keep_half = keep_half  # 0: left half, 1: right half
         self.rotation = rotation
         self.color = color  # "red", "green", "blue", etc.
         self.color_mix = color_mix
+        # Ordered operations from raw_shape to the target, e.g.
+        # [{"op": "cut", "keep_half": 0}, {"op": "rotate", "degrees": 90}, {"op": "cut", "keep_half": 1}]
+        self.chain = chain or []
+        # Quadrant decomposition + stack order for goals with several colours/layers.
+        self.assembly = assembly or None
+
+CHAIN_RAW_CANDIDATES = ["CuCuCuCu", "RuRuRuRu", "SuSuSuSu", "WuWuWuWu"]
+
+
+def uncolored_layer_code(layer: ShapeLayer) -> str:
+    """Strips color information so a layer can be compared against cut/rotate output."""
+    return ShapeLayer([
+        Quadrant(q.shape, "u") if not q.is_empty else Quadrant()
+        for q in layer.quadrants
+    ]).to_code()
+
+
+def apply_chain(raw_code: str, chain: List[Dict[str, Any]]) -> Optional[str]:
+    """Replays a chain plan on a raw shape code and returns the resulting shape code."""
+    try:
+        layer = ShapeLayer.from_string(raw_code)
+    except ValueError:
+        return None
+    for op in chain:
+        kind = op.get("op")
+        if kind == "cut":
+            left, right = layer.cut_half()
+            layer = right if op.get("keep_half") == 1 else left
+        elif kind == "rotate":
+            degrees = op.get("degrees", 90) % 360
+            if degrees == 90:
+                layer = layer.rotate_cw()
+            elif degrees == 180:
+                layer = layer.rotate_180()
+            elif degrees == 270:
+                layer = layer.rotate_ccw()
+            else:
+                return None
+        else:
+            return None
+    return layer.to_code()
+
+
+def plan_shape_chain(
+    target_code: str,
+    raw_candidates: Optional[List[str]] = None,
+    max_stages: int = 4,
+    allow_ccw: bool = False
+) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
+    """
+    Breadth-first search over cutter/rotater operations.
+
+    Returns (raw_shape_code, ops) where ops is an ordered list of
+    {"op": "cut", "keep_half": 0|1} and {"op": "rotate", "degrees": 90|180|270}.
+    degrees=90 means the default (clockwise) rotater; 180/270 need unlocked variants
+    and are therefore only emitted when allow_ccw=True.
+
+    Returns None when the target is not reachable with cut/rotate alone (painting,
+    stacking, multi-layer targets, or chains longer than max_stages).
+    """
+    parsed = ParsedShape.from_code(target_code)
+    if parsed.num_layers != 1:
+        return None
+    layer = parsed.layers[0]
+    if any((not q.is_empty) and q.color != "u" for q in layer.quadrants):
+        # Colored targets need a painter; not a pure cut/rotate chain.
+        return None
+    target = uncolored_layer_code(layer)
+
+    raws = raw_candidates or CHAIN_RAW_CANDIDATES
+    for raw in raws:
+        start = ShapeLayer.from_string(raw).to_code()
+        if start == target:
+            return raw, []
+        seen = {start}
+        queue = deque([(start, [])])
+        while queue:
+            code, ops = queue.popleft()
+            if len(ops) >= max_stages:
+                continue
+            current = ShapeLayer.from_string(code)
+            children = []
+            left, right = current.cut_half()
+            children.append((left.to_code(), {"op": "cut", "keep_half": 0}))
+            children.append((right.to_code(), {"op": "cut", "keep_half": 1}))
+            children.append((current.rotate_cw().to_code(), {"op": "rotate", "degrees": 90}))
+            if allow_ccw:
+                children.append((current.rotate_180().to_code(), {"op": "rotate", "degrees": 180}))
+                children.append((current.rotate_ccw().to_code(), {"op": "rotate", "degrees": 270}))
+
+            for child_code, op in children:
+                if child_code in seen:
+                    continue
+                child_layer = ShapeLayer.from_string(child_code)
+                if child_layer.is_empty:
+                    continue
+                seen.add(child_code)
+                next_ops = ops + [op]
+                if child_code == target:
+                    return raw, next_ops
+                queue.append((child_code, next_ops))
+    return None
+
+
+def single_quadrant_code(shape_char: str, quadrant: int, color_char: str = "u") -> str:
+    """Builds a layer holding exactly one quadrant (order in a layer code is TR, BR, BL, TL)."""
+    if quadrant not in (0, 1, 2, 3):
+        raise ValueError(f"Invalid quadrant index: {quadrant}")
+    parts = ["--", "--", "--", "--"]
+    parts[quadrant] = f"{shape_char}{color_char}"
+    return "".join(parts)
+
+
+def paint_shape_code(code: str, color_char: str) -> Optional[str]:
+    """Replaces the uncoloured marker of every filled quadrant with the painted colour."""
+    try:
+        parsed = ParsedShape.from_code(code)
+    except ValueError:
+        return None
+    painted = []
+    for layer in parsed.layers:
+        painted.append(ShapeLayer([
+            Quadrant(q.shape, color_char) if not q.is_empty else Quadrant()
+            for q in layer.quadrants
+        ]))
+    return ParsedShape(painted).to_code()
+
+
+def stack_shape_codes(base_code: str, top_code: str, max_layers: int = 4) -> Optional[str]:
+    """
+    Simulates one stacker pass.
+
+    Item 0 is the base, item 1 is the top (MetaStackerBuilding -> _process_STACKER ->
+    shapeActionStack(items[0], items[1]) -> cloneAndStackWith): each quadrant of the top
+    is appended *above* whatever that quadrant already holds, so a top item fills the
+    free quadrants of the base instead of overwriting them.
+    """
+    try:
+        base = ParsedShape.from_code(base_code)
+        top = ParsedShape.from_code(top_code)
+    except ValueError:
+        return None
+    if not base.layers or not top.layers:
+        return None
+    stacks: List[List[Quadrant]] = []
+    for quadrant in range(4):
+        column: List[Quadrant] = []
+        for parsed in (base, top):
+            for layer in parsed.layers:
+                quad = layer.quadrants[quadrant]
+                if not quad.is_empty:
+                    column.append(quad)
+        if len(column) > max_layers:
+            return None
+        stacks.append(column)
+    depth = max(len(column) for column in stacks)
+    layers = [
+        ShapeLayer([
+            stacks[quadrant][index] if index < len(stacks[quadrant]) else Quadrant()
+            for quadrant in range(4)
+        ])
+        for index in range(depth)
+    ]
+    return ParsedShape(layers).to_code()
+
+
+def plan_shape_assembly(
+    target_code: str,
+    raw_candidates: Optional[List[str]] = None,
+    max_atoms: int = 8
+) -> Optional[Dict[str, Any]]:
+    """
+    Decomposes a multi-colour / multi-layer goal into single-quadrant atoms and a stack order.
+
+    Each atom is produced by a cut/rotate chain (plan_shape_chain) followed by a painter,
+    then the atoms are fused left-deep in (layer, quadrant) order. That order is required:
+    a stacked item only lands above what the base already holds in that quadrant, so
+    bottom-layer atoms must be fused before anything from the next layer goes on top.
+
+    Returns {"atoms": [...], "merge_order": [{"base": i, "top": j}, ...]} or None when the
+    goal needs more atoms than the stacker chain can carry, or an atom is unreachable.
+    """
+    try:
+        parsed = ParsedShape.from_code(target_code)
+    except ValueError:
+        return None
+    if not parsed.layers:
+        return None
+    atoms: List[Dict[str, Any]] = []
+    for layer_index, layer in enumerate(parsed.layers):
+        for quadrant, quad in enumerate(layer.quadrants):
+            if quad.is_empty:
+                continue
+            atoms.append({
+                "layer": layer_index,
+                "quadrant": quadrant,
+                "shape": quad.shape,
+                "color": quad.color,
+            })
+    if len(atoms) < 2 or len(atoms) > max_atoms:
+        return None
+
+    raws = raw_candidates or CHAIN_RAW_CANDIDATES
+    planned: List[Dict[str, Any]] = []
+    for atom in atoms:
+        shape_code = single_quadrant_code(atom["shape"], atom["quadrant"])
+        chain_plan = plan_shape_chain(shape_code, raw_candidates=raws)
+        if chain_plan is None:
+            return None
+        raw, ops = chain_plan
+        color_code = atom["color"]
+        colored = paint_shape_code(shape_code, color_code) if color_code not in ("-", "u") else shape_code
+        if colored is None:
+            return None
+        planned.append({
+            **atom,
+            "shape_code": shape_code,
+            "colored_code": colored,
+            "raw": raw,
+            "chain": ops,
+            "color_code": color_code,
+            "color_name": COLOR_CODE_TO_NAME.get(color_code),
+            "needs_painter": color_code not in ("-", "u"),
+        })
+
+    planned.sort(key=lambda item: (item["layer"], item["quadrant"]))
+    current = planned[0]["colored_code"]
+    merge_order: List[Dict[str, int]] = []
+    for index in range(1, len(planned)):
+        merged = stack_shape_codes(current, planned[index]["colored_code"])
+        if merged is None:
+            return None
+        merge_order.append({"base": 0, "top": index})
+        current = merged
+    if current != target_code:
+        return None
+    return {"goal": target_code, "atoms": planned, "merge_order": merge_order}
+
 
 def analyze_target_goal(target_code: str) -> ProductionRequirement:
     """Analyzes a target shape code and determines whether it can be mined directly or requires processing."""
@@ -225,6 +469,24 @@ def analyze_target_goal(target_code: str) -> ProductionRequirement:
             return ProductionRequirement(op_type="cut", raw_shape=raw, keep_half=0, rotation=270)
         if target_code == right.rotate_ccw().to_code():
             return ProductionRequirement(op_type="cut", raw_shape=raw, keep_half=1, rotation=270)
+
+    # Multi-stage pipelines (e.g. level 6 "Cu------" = cut -> rotate CW -> cut) cannot be
+    # produced by a single cutter; plan the whole chain before falling back to mining.
+    chain_plan = plan_shape_chain(target_code)
+    if chain_plan is not None:
+        raw, ops = chain_plan
+        if len(ops) > 1:
+            return ProductionRequirement(op_type="chain", raw_shape=raw, chain=ops)
+
+    # Several colours or several layers (e.g. level 11 "CgScScCg", level 12 "CbCbCbRb:CwCwCwCw")
+    # cannot come from cut/rotate/paint at all: they need stackers fusing one atom per quadrant.
+    assembly = plan_shape_assembly(target_code)
+    if assembly is not None:
+        return ProductionRequirement(
+            op_type="assemble",
+            raw_shape=assembly["atoms"][0]["raw"],
+            assembly=assembly
+        )
 
     return ProductionRequirement(op_type="raw", raw_shape=target_code)
 

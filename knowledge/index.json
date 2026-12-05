@@ -3,6 +3,35 @@
   "generated_by": "tools/build_index.py",
   "designs": [
     {
+      "id": "level6-cut-rotate-cut",
+      "name": "双段切割链：CuCuCuCu → Cu------（第六关）",
+      "purpose": "把整块 CuCuCuCu 切成单象限 Cu------：切割保留左半 → 顺时针旋转 90° → 切割保留右半，两个废半直送 trash；末端两条带对接 Hub 南侧入口。",
+      "category": [
+        "chain",
+        "level6"
+      ],
+      "status": "tested",
+      "layout_status": "encoded",
+      "footprint": {
+        "width": 9,
+        "height": 7
+      },
+      "buildings": [
+        "belt",
+        "cutter",
+        "miner",
+        "rotater",
+        "trash"
+      ],
+      "unlock_level": 6,
+      "minimum_upgrade_tiers": {},
+      "path": "designs/chain/level6-cut-rotate-cut",
+      "hashes": {
+        "design.json": "767f09ded1918899b40493b7836c880740758c00fdcba620ebcaa3527f864d8c",
+        "layout.json": "d8050e73b2c72d94c2634379ee3db78cce7a359e408372d41ed0eb286a6f318b"
+      }
+    },
+    {
       "id": "straight-belt-1x3",
       "name": "直线传送带 3 格（基础样品）",
       "purpose": "最小可验证样品：检验 layout.json → 造物指令 → 游戏内朝向/流动 的完整链路。",

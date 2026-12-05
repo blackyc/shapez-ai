@@ -120,7 +120,11 @@ class TestAgentToolExecutor(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(diag["level"], 3)
         self.assertEqual(diag["delivered"], 5)
         self.assertTrue(diag["is_working"])
-        self.assertIn("Фабрика функционирует нормально", diag["summary"])
+        # The HUD/summary strings are localized; assert the semantics, not one locale.
+        self.assertTrue(
+            "нормально" in diag["summary"] or "正常" in diag["summary"],
+            f"unexpected diagnosis summary: {diag['summary']}",
+        )
 
     async def test_repair_factory_respects_pause(self):
         mock_orchestrator = MagicMock()
@@ -133,7 +137,10 @@ class TestAgentToolExecutor(unittest.IsolatedAsyncioTestCase):
         repair_res = await executor.execute_tool("repair_factory", {"reason": "test"}, "test_paused_sess")
         self.assertFalse(repair_res["success"])
         self.assertTrue(repair_res["paused"])
-        self.assertIn("ИИ на паузе", repair_res["error"])
+        self.assertTrue(
+            "пауз" in repair_res["error"] or "暂停" in repair_res["error"],
+            f"unexpected pause error: {repair_res['error']}",
+        )
 
 if __name__ == "__main__":
     unittest.main()

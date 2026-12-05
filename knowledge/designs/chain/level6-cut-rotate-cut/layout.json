@@ -1,0 +1,186 @@
+{
+  "layout_schema_version": "1.0",
+  "coordinate_system": "integer-grid-top-left-y-down",
+  "size": {
+    "width": 9,
+    "height": 7
+  },
+  "objects": [
+    {
+      "id": "belt--2-2",
+      "x": 7,
+      "y": 0,
+      "rotation": 270,
+      "kind": "conveyor",
+      "shape": "right"
+    },
+    {
+      "id": "belt--1-2",
+      "x": 8,
+      "y": 0,
+      "rotation": 0,
+      "kind": "conveyor",
+      "shape": "straight"
+    },
+    {
+      "id": "belt--1-3",
+      "x": 8,
+      "y": 1,
+      "rotation": 0,
+      "kind": "conveyor",
+      "shape": "straight"
+    },
+    {
+      "id": "belt--1-4",
+      "x": 8,
+      "y": 2,
+      "rotation": 0,
+      "kind": "conveyor",
+      "shape": "straight"
+    },
+    {
+      "id": "belt--1-5",
+      "x": 8,
+      "y": 3,
+      "rotation": 0,
+      "kind": "conveyor",
+      "shape": "straight"
+    },
+    {
+      "id": "belt--1-6",
+      "x": 8,
+      "y": 4,
+      "rotation": 0,
+      "kind": "conveyor",
+      "shape": "straight"
+    },
+    {
+      "id": "miner--9-7",
+      "x": 0,
+      "y": 5,
+      "rotation": 90,
+      "kind": "building",
+      "building": "miner",
+      "rotation_variant": 0
+    },
+    {
+      "id": "belt--8-7",
+      "x": 1,
+      "y": 5,
+      "rotation": 90,
+      "kind": "conveyor",
+      "shape": "straight"
+    },
+    {
+      "id": "cutter--7-7",
+      "x": 2,
+      "y": 5,
+      "rotation": 90,
+      "kind": "building",
+      "building": "cutter",
+      "rotation_variant": 0
+    },
+    {
+      "id": "belt--6-7",
+      "x": 3,
+      "y": 5,
+      "rotation": 90,
+      "kind": "conveyor",
+      "shape": "straight"
+    },
+    {
+      "id": "rotater--5-7",
+      "x": 4,
+      "y": 5,
+      "rotation": 90,
+      "kind": "building",
+      "building": "rotater",
+      "rotation_variant": 0
+    },
+    {
+      "id": "belt--4-7",
+      "x": 5,
+      "y": 5,
+      "rotation": 90,
+      "kind": "conveyor",
+      "shape": "straight"
+    },
+    {
+      "id": "cutter--3-7",
+      "x": 6,
+      "y": 5,
+      "rotation": 90,
+      "kind": "building",
+      "building": "cutter",
+      "rotation_variant": 0
+    },
+    {
+      "id": "trash--2-7",
+      "x": 7,
+      "y": 5,
+      "rotation": 0,
+      "kind": "building",
+      "building": "trash",
+      "rotation_variant": 0
+    },
+    {
+      "id": "belt--1-7",
+      "x": 8,
+      "y": 5,
+      "rotation": 0,
+      "kind": "conveyor",
+      "shape": "straight"
+    },
+    {
+      "id": "trash--6-8",
+      "x": 3,
+      "y": 6,
+      "rotation": 0,
+      "kind": "building",
+      "building": "trash",
+      "rotation_variant": 0
+    },
+    {
+      "id": "belt--2-8",
+      "x": 7,
+      "y": 6,
+      "rotation": 90,
+      "kind": "conveyor",
+      "shape": "straight"
+    },
+    {
+      "id": "belt--1-8",
+      "x": 8,
+      "y": 6,
+      "rotation": 90,
+      "kind": "conveyor",
+      "shape": "left"
+    }
+  ],
+  "tunnel_pairs": [],
+  "ports": {
+    "inputs": [
+      {
+        "role": "input",
+        "item": "CuCuCuCu",
+        "x": 0,
+        "y": 5,
+        "direction": "east"
+      }
+    ],
+    "outputs": [
+      {
+        "role": "output",
+        "item": "Cu------",
+        "x": 8,
+        "y": 0,
+        "direction": "north"
+      }
+    ]
+  },
+  "notes": [
+    "captured from live level-6 factory at revision 9 (delivered 215/270)",
+    "cut -> rotate CW 90 -> cut chain producing Cu------ from CuCuCuCu",
+    "trash on both discarded half-cutter outputs; a dead end would stall the whole chain in ~4 s"
+  ]
+}

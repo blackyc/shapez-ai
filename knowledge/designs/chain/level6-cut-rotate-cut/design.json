@@ -1,0 +1,87 @@
+{
+  "schema_version": "1.0",
+  "id": "level6-cut-rotate-cut",
+  "name": "双段切割链：CuCuCuCu → Cu------（第六关）",
+  "category": [
+    "chain",
+    "level6"
+  ],
+  "game": {
+    "edition": "shapez-classic",
+    "version_constraints": "1.5.6"
+  },
+  "purpose": "把整块 CuCuCuCu 切成单象限 Cu------：切割保留左半 → 顺时针旋转 90° → 切割保留右半，两个废半直送 trash；末端两条带对接 Hub 南侧入口。",
+  "footprint": {
+    "width": 9,
+    "height": 7
+  },
+  "requirements": {
+    "buildings": [
+      "belt",
+      "cutter",
+      "miner",
+      "rotater",
+      "trash"
+    ],
+    "building_variants": [
+      "belt.left",
+      "belt.right"
+    ],
+    "minimum_upgrade_tiers": {},
+    "unlock_level": 6
+  },
+  "ports": {
+    "inputs": [
+      {
+        "role": "input",
+        "item": "CuCuCuCu",
+        "x": 0,
+        "y": 5,
+        "direction": "east"
+      }
+    ],
+    "outputs": [
+      {
+        "role": "output",
+        "item": "Cu------",
+        "x": 8,
+        "y": 0,
+        "direction": "north"
+      }
+    ]
+  },
+  "layout": {
+    "file": "layout.json",
+    "status": "encoded"
+  },
+  "performance": {
+    "input_rate_per_second": null,
+    "output_rate_per_second": 0.25,
+    "bottlenecks": [
+      "cutter 0.25 item/s per cutter"
+    ],
+    "measurement_conditions": "level 6, goal Cu------, 270 required"
+  },
+  "source": [
+    {
+      "title": "live deployment captured from shapez 1.5.6",
+      "url": "local",
+      "author": "shapez-ai",
+      "retrieved_at": "2026-12-05",
+      "license": "Apache-2.0 (project internal)"
+    }
+  ],
+  "assets": {
+    "reference_images": []
+  },
+  "verification": {
+    "status": "tested",
+    "tested_game_version": "1.5.6",
+    "tested_upgrade_tiers": {},
+    "test_date": "2026-12-05",
+    "test_notes": [
+      "factory built by planner and observed delivering at revision 9, goal progress 215/270",
+      "layout re-encoded from get_game_state entities; compare_area re-verifies cell by cell"
+    ]
+  }
+}

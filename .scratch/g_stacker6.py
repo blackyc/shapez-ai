@@ -1,0 +1,7 @@
+src = open(r"E:\shapez-AI\.scratch\bundle.js", encoding="utf-8", errors="replace").read()
+i = src.find("function _process_STACKER")
+print(i)
+print(repr(src[i:i+1200]))
+j = src.find("function _process_CUTTER(")
+print("---- cutter")
+print(repr(src[j:j+900]))

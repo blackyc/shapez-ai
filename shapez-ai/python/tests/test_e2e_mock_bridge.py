@@ -117,11 +117,16 @@ class MockShapezGame:
 class TestEndToEndMVP(unittest.IsolatedAsyncioTestCase):
     async def test_full_autonomous_cycle(self):
         # 1. Start Orchestrator on test port
+        # A dedicated session id keeps this test off the operator's persisted session;
+        # a freshly created session starts paused, so resume explicitly for the cycle.
         orchestrator = ShapezAiOrchestrator(
             ws_port=TEST_WS_PORT,
-            llm_url="http://127.0.0.1:18088/v1"
+            llm_url="http://127.0.0.1:18088/v1",
+            session_id="e2e_mock_bridge",
         )
         await orchestrator.server.start()
+        orchestrator.session_mgr.set_paused("e2e_mock_bridge", False)
+        orchestrator.state = "IDLE"
 
         stop_repair_event = asyncio.Event()
         mock_game = MockShapezGame(f"ws://127.0.0.1:{TEST_WS_PORT}")
@@ -173,9 +178,17 @@ class TestEndToEndMVP(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(mock_game.repair_executed, "Watchdog should have executed repair batch")
 
             # Check HUD status log
-            statuses = [h.get("status") for h in mock_game.hud_history]
-            self.assertIn("Repairing", statuses, "HUD should show 'Repairing' status during intervention")
-            self.assertIn("Operational", statuses, "HUD should return to 'Operational' after repair")
+            statuses = [h.get("status") or "" for h in mock_game.hud_history]
+            # The HUD is localized (English / Russian / Chinese builds ship different
+            # strings), so assert on the repair/operational semantics, not one locale.
+            self.assertTrue(
+                any("repair" in s.lower() or "修复" in s for s in statuses),
+                f"HUD should report a repair status during intervention: {statuses}",
+            )
+            self.assertTrue(
+                any("operational" in s.lower() or "运行" in s for s in statuses),
+                f"HUD should return to an operational status after repair: {statuses}",
+            )
 
             listener_task.cancel()
         finally:

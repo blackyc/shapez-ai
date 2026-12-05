@@ -6,7 +6,7 @@ License: Apache License 2.0
 """
 
 import heapq
-from typing import Tuple, List, Dict, Set, Optional
+from typing import Any, Callable, Tuple, List, Dict, Set, Optional
 
 try:
     from ..bridge.protocol import EntitySpec
@@ -29,8 +29,301 @@ ROTATION_TO_DIR = {
     270: (-1, 0),
 }
 
+# Building footprints in their default variant/orientation. Anything unknown falls
+# back to 1x1 and is repaired by the preflight retry loop, so a missing entry can
+# never silently place a building on top of an existing factory.
+BUILDING_SIZES: Dict[str, Tuple[int, int]] = {
+    "belt": (1, 1),
+    "underground_belt": (1, 1),
+    "miner": (1, 1),
+    "rotater": (1, 1),
+    "trash": (1, 1),
+    "storage": (2, 2),
+    "reader": (1, 1),
+    "lever": (1, 1),
+    "filter": (2, 1),
+    "display": (1, 1),
+    "cutter": (2, 1),
+    "painter": (2, 1),
+    "stacker": (2, 1),
+    "mixer": (2, 1),
+    "balancer": (2, 1),
+    "hub": (4, 4),
+    "SkHubBuilding": (4, 4),
+}
+
+# Measured in-game (probe on 1.5.6): balancer 2x1 accepts from the south on both
+# tiles and ejects north from both; filter 2x1 accepts south into tile 0 and ejects
+# from both tiles; storage 2x2 accepts on its lower row. underground_belt is 1x1 and
+# only accepts -- it teleports to its paired tunnel exit.
+VARIANT_SIZES: Dict[str, Dict[str, Tuple[int, int]]] = {
+    "cutter": {"default": (2, 1), "quad": (4, 1)},
+    "painter": {"default": (2, 1), "double": (2, 2), "quad": (4, 1)},
+    # Measured on 1.5.6 (bundle MetaBalancerBuilding + live probe):
+    #   default         2x1, 2 in from the back side, 2 out to the front side
+    #   splitter(-inv)  1x1, 1 in from the back, 2 out (front + right/left side)
+    #   merger(-inv)    1x1, 2 in (back + right/left side), 1 out front
+    "balancer": {
+        "default": (2, 1),
+        "splitter": (1, 1),
+        "splitter-inverse": (1, 1),
+        "merger": (1, 1),
+        "merger-inverse": (1, 1),
+    },
+}
+
+
+def rotate_vec(vec: Tuple[int, int], rotation: int) -> Tuple[int, int]:
+    """Rotate an integer vector by the building rotation (screen space, y down)."""
+    x, y = vec
+    rot = int(rotation or 0) % 360
+    if rot == 90:
+        return (-y, x)
+    if rot == 180:
+        return (-x, -y)
+    if rot == 270:
+        return (y, -x)
+    return (x, y)
+
+
+def footprint_tiles(
+    building: str,
+    x: int,
+    y: int,
+    rotation: int = 0,
+    variant: Optional[str] = None,
+) -> Set[Tuple[int, int]]:
+    """Tiles covered by a building, matching the game StaticMapEntity rotation."""
+    size = (VARIANT_SIZES.get(building) or {}).get(variant or "default")
+    if size is None:
+        size = BUILDING_SIZES.get(building, (1, 1))
+    w, h = size
+    rot = int(rotation or 0) % 360
+    span_x, span_y = (h, w) if rot in (90, 270) else (w, h)
+    # Measured against the live game (getTileSpaceBounds): the origin is the
+    # north-west corner for rotations 0/90, the north-east corner for 180 and the
+    # south-west corner for 270.
+    if rot == 180:
+        start_x, start_y = int(x) - span_x + 1, int(y)
+    elif rot == 270:
+        start_x, start_y = int(x), int(y) - span_y + 1
+    else:
+        start_x, start_y = int(x), int(y)
+    return {
+        (start_x + i, start_y + j)
+        for i in range(span_x)
+        for j in range(span_y)
+    }
+
 def manhattan_distance(p1: Tuple[int, int], p2: Tuple[int, int]) -> int:
     return abs(p1[0] - p2[0]) + abs(p1[1] - p2[1])
+
+# Underground belt pairing (calibrated on 1.5.6, bundle.js _computeOptimalDirect +
+# live probe): a tunnel is two 1x1 entities on the same line of travel. The sender
+# keeps the travel rotation with rotationVariant 0, the receiver uses the SAME
+# rotation with rotationVariant 1 -- not the opposite one. execute_batch writes the
+# rotation verbatim, so the game never auto-pairs them and the variant is what makes
+# the receiver a receiver. An unpaired tunnel jams the feeding belt within seconds.
+UNDERGROUND_MAX_TILES: Dict[int, int] = {0: 5, 1: 9}
+
+
+def tunnel_rotation(entry: Tuple[int, int], exit_tile: Tuple[int, int]) -> Optional[int]:
+    """Rotation (travel direction) of a tunnel from 'entry' to 'exit_tile'."""
+    dx = int(exit_tile[0]) - int(entry[0])
+    dy = int(exit_tile[1]) - int(entry[1])
+    if dx and dy:
+        return None
+    if dx > 0:
+        return 90
+    if dx < 0:
+        return 270
+    if dy > 0:
+        return 180
+    if dy < 0:
+        return 0
+    return None
+
+
+def plan_tunnel(
+    entry: Tuple[int, int],
+    exit_tile: Tuple[int, int],
+    tier: int = 0,
+) -> Optional[List[EntitySpec]]:
+    """Sender + receiver pair spanning the gap between 'entry' and 'exit_tile'."""
+    rotation = tunnel_rotation(entry, exit_tile)
+    if rotation is None:
+        return None
+    distance = manhattan_distance((int(entry[0]), int(entry[1])),
+                                  (int(exit_tile[0]), int(exit_tile[1])))
+    max_tiles = UNDERGROUND_MAX_TILES.get(int(tier), 5)
+    if distance < 1 or distance > max_tiles:
+        return None
+    return [
+        EntitySpec(building="underground_belt", x=int(entry[0]), y=int(entry[1]),
+                   rotation=rotation, rotationVariant=0),
+        EntitySpec(building="underground_belt", x=int(exit_tile[0]), y=int(exit_tile[1]),
+                   rotation=rotation, rotationVariant=1),
+    ]
+
+# ---------------------------------------------------------------------------
+# Splitters / mergers (balancer building variants, calibrated on 1.5.6)
+#
+# The game exposes one building id "balancer" with five variants. Only the
+# 1x1 splitter/merger variants are useful for routing:
+#   splitter         1 in (back) -> 2 out: front and right side
+#   splitter-inverse 1 in (back) -> 2 out: front and left side
+#   merger           2 in (back + right side) -> 1 out front
+#   merger-inverse   2 in (back + left side) -> 1 out front
+# "back" always means the tile behind the building rotation, i.e. the feeding
+# belt travels in the building rotation. Both rewards (reward_splitter,
+# reward_merger) are unlocked in a normal save (verified live).
+# ---------------------------------------------------------------------------
+
+SPLITTER_VARIANTS = ("splitter", "splitter-inverse")
+MERGER_VARIANTS = ("merger", "merger-inverse")
+
+
+def patch_tiles(patch: Dict[str, Any]) -> List[Tuple[int, int]]:
+    """Every tile a resource patch covers.
+
+    A miner may sit on any tile of the patch, so one 2x2 vein can host four
+    miners -- that is the cheapest throughput multiplier available: each lane is
+    an independent miner -> ... -> hub run instead of one shared belt.
+    """
+    try:
+        x = int(round(patch["tileX"]))
+        y = int(round(patch["tileY"]))
+        size = max(1, int(patch.get("size") or 1))
+    except (KeyError, TypeError, ValueError):
+        return []
+    return [(x + dx, y + dy) for dy in range(size) for dx in range(size)]
+
+
+def splitter_geometry(
+    x: int,
+    y: int,
+    rotation: int = 0,
+    variant: str = "splitter",
+) -> Dict[str, Any]:
+    """Ports of a 1x1 splitter/merger at (x, y).
+
+    'side_rotation' is the travel direction of the belt that sits on the side
+    tile, and it differs between the two roles -- calibrated on 1.5.6 with a
+    live splitter at (102,49) rot 0: its side ejector pushed east into
+    (103,49) and only a belt travelling east (rotation 90) carried the item
+    away. A splitter pushes items out to its side, so that belt travels away
+    from the machine; a merger pulls items in from its side, so the belt
+    travels towards it. Getting this backwards silently jams the lane.
+    """
+    rot = int(rotation or 0) % 360
+    front = ROTATION_TO_DIR[rot]
+    side_sign = 1 if str(variant) in ("splitter", "merger") else -1
+    side = rotate_vec((side_sign, 0), rot)
+    if str(variant) in SPLITTER_VARIANTS:
+        side_rotation = (rot + 90) % 360 if side_sign > 0 else (rot + 270) % 360
+    else:
+        side_rotation = (rot + 270) % 360 if side_sign > 0 else (rot + 90) % 360
+    return {
+        "origin": (int(x), int(y)),
+        "rotation": rot,
+        "back": (int(x) - front[0], int(y) - front[1]),
+        "front": (int(x) + front[0], int(y) + front[1]),
+        "side": (int(x) + side[0], int(y) + side[1]),
+        "side_rotation": side_rotation,
+    }
+
+
+def plan_splitter(
+    feed_tile: Tuple[int, int],
+    rotation: int = 0,
+    variant: str = "splitter",
+    obstacles: Optional[Set[Tuple[int, int]]] = None,
+) -> Optional[Tuple[List[EntitySpec], List[Tuple[int, int]]]]:
+    """Split one belt feed into two lanes; returns (specs, [front_out, side_out])."""
+    if variant not in SPLITTER_VARIANTS:
+        return None
+    rot = int(rotation or 0) % 360
+    front = ROTATION_TO_DIR[rot]
+    origin = (int(feed_tile[0]) + front[0], int(feed_tile[1]) + front[1])
+    if obstacles and origin in obstacles:
+        return None
+    geo = splitter_geometry(origin[0], origin[1], rot, variant)
+    if geo["back"] != (int(feed_tile[0]), int(feed_tile[1])):
+        return None
+    spec = EntitySpec(building="balancer", x=origin[0], y=origin[1], rotation=rot, variant=variant)
+    return [spec], [geo["front"], geo["side"]]
+
+
+def plan_merger(
+    feed_tile: Tuple[int, int],
+    rotation: int = 0,
+    variant: str = "merger",
+    obstacles: Optional[Set[Tuple[int, int]]] = None,
+) -> Optional[Tuple[List[EntitySpec], Tuple[int, int]]]:
+    """Merge the feed (and its side feed) into one lane; returns (specs, out_tile)."""
+    if variant not in MERGER_VARIANTS:
+        return None
+    rot = int(rotation or 0) % 360
+    front = ROTATION_TO_DIR[rot]
+    origin = (int(feed_tile[0]) + front[0], int(feed_tile[1]) + front[1])
+    if obstacles and origin in obstacles:
+        return None
+    geo = splitter_geometry(origin[0], origin[1], rot, variant)
+    if geo["back"] != (int(feed_tile[0]), int(feed_tile[1])):
+        return None
+    spec = EntitySpec(building="balancer", x=origin[0], y=origin[1], rotation=rot, variant=variant)
+    return [spec], geo["front"]
+
+
+
+
+def plan_fanout(
+    feed_tile: Tuple[int, int],
+    rotation: int = 0,
+    count: int = 2,
+    variant: str = "splitter",
+    obstacles: Optional[Set[Tuple[int, int]]] = None,
+) -> Optional[Tuple[List[EntitySpec], List[Tuple[Tuple[int, int], int]]]]:
+    """Spread one feed over 'count' lanes with a chain of splitters.
+
+    Returns (specs, [(lane_tile, travel_rotation), ...]). 'count' lanes need
+    count-1 splitters: each splitter sends its front lane away in its own
+    rotation and hands the side lane to the next splitter, which sits directly
+    on that side tile. The last splitter's side lane is the final branch.
+    Every branch still has to be carried away by a belt or a machine -- an
+    unclaimed lane compresses its splitter within seconds and stalls upstream.
+    """
+    if int(count) < 2 or variant not in SPLITTER_VARIANTS:
+        return None
+    tile = (int(feed_tile[0]), int(feed_tile[1]))
+    rot = int(rotation or 0) % 360
+    specs: List[EntitySpec] = []
+    branches: List[Tuple[Tuple[int, int], int]] = []
+    used: Set[Tuple[int, int]] = set(obstacles or ())
+    for _ in range(int(count) - 1):
+        planned = plan_splitter(tile, rot, variant, used)
+        if planned is None:
+            return None
+        split_specs, outputs = planned
+        spec = split_specs[0]
+        if (int(spec.x), int(spec.y)) in used:
+            return None
+        used.add((int(spec.x), int(spec.y)))
+        specs.extend(split_specs)
+        front, side = outputs
+        geo = splitter_geometry(spec.x, spec.y, rot, variant)
+        branches.append((front, rot))
+        tile, rot = side, geo["side_rotation"]
+        if _ < int(count) - 2:
+            # The lane handed to the next splitter still needs a belt: a splitter
+            # ejects into the tile, it does not feed the next one across a gap.
+            if tile in used:
+                return None
+            specs.append(EntitySpec(building="belt", x=tile[0], y=tile[1], rotation=rot))
+            used.add(tile)
+    branches.append((tile, rot))
+    return specs, branches
+
 
 def get_cutter_geometry(cx: int, cy: int, c_rot: int, keep_half: int):
     """
@@ -123,6 +416,30 @@ class ConveyorRouter:
     def is_blocked(self, tile: Tuple[int, int], obstacles: Set[Tuple[int, int]]) -> bool:
         return tile in self.hub_tiles or tile in obstacles
 
+    def obstacles_from_entities(self, entities: List[Dict[str, Any]]) -> Set[Tuple[int, int]]:
+        """Every tile occupied by an existing building (not just its origin).
+
+        The game reports an entity by its origin tile; a 2x1 machine rotated 270
+        degrees covers a tile that has no entity of its own. Recording origins only
+        made the router plan into half of such a machine and the bridge then rejected
+        the whole batch, so footprints are expanded here.
+        """
+        blocked: Set[Tuple[int, int]] = set()
+        for ent in entities or []:
+            try:
+                x = int(round(ent.get("x", 0)))
+                y = int(round(ent.get("y", 0)))
+            except (TypeError, ValueError):
+                continue
+            blocked |= footprint_tiles(
+                str(ent.get("building") or ""),
+                x,
+                y,
+                int(ent.get("rotation") or 0),
+                ent.get("variant"),
+            )
+        return blocked
+
     def find_path(
         self,
         start: Tuple[int, int],
@@ -138,6 +455,14 @@ class ConveyorRouter:
         """
         if start == goal:
             return [start]
+
+        # A fixed node budget silently fails on long runs: a 90-tile approach with
+        # a turn penalty explores far more than 4000 states, so the planner would
+        # report "no route" for any patch that is not next to the Hub. Scale the
+        # budget with the distance instead, with a hard cap so a walled-off goal
+        # still terminates quickly.
+        budget = max(max_search, min(200000, 400 * (manhattan_distance(start, goal) + 10)))
+        max_search = budget
 
         # state: (f_score, g_cost, current_tile, current_dir)
         open_set = []
@@ -246,17 +571,9 @@ class ConveyorRouter:
 
         return specs
 
-    def find_nearest_hub_slot(
-        self,
-        from_pos: Tuple[int, int],
-        obstacles: Optional[Set[Tuple[int, int]]] = None
-    ) -> Tuple[Tuple[int, int], int]:
-        """
-        Returns the optimal ((entry_x, entry_y), belt_rotation_into_hub)
-        for any source position.
-        Hub occupies [-2..1, -2..1].
-        """
-        slots = []
+    def hub_entry_slots(self) -> List[Tuple[Tuple[int, int], int]]:
+        """Every hub entry tile with the belt rotation that feeds it (16 slots)."""
+        slots: List[Tuple[Tuple[int, int], int]] = []
         # Top side (y = -3, moving south/bottom into y = -2)
         for x in range(-2, 2):
             slots.append(((x, -3), 180))
@@ -269,6 +586,40 @@ class ConveyorRouter:
         # Right side (x = 2, moving west/left into x = 1)
         for y in range(-2, 2):
             slots.append(((2, y), 270))
+        return slots
+
+    def find_hub_slot_for_rotation(
+        self,
+        rotation: int,
+        from_pos: Tuple[int, int] = (0, 0),
+        obstacles: Optional[Set[Tuple[int, int]]] = None
+    ) -> Optional[Tuple[Tuple[int, int], int]]:
+        """Nearest hub entry fed by a belt with this rotation, or None.
+
+        A design whose last belt heads north can only enter the hub from the
+        south side; matching the rotation keeps the port on the right edge.
+        """
+        want = int(rotation) % 360
+        slots = [s for s in self.hub_entry_slots() if s[1] == want]
+        if obstacles:
+            free = [s for s in slots if s[0] not in obstacles]
+            if free:
+                slots = free
+        if not slots:
+            return None
+        return min(slots, key=lambda s: manhattan_distance(from_pos, s[0]))
+
+    def find_nearest_hub_slot(
+        self,
+        from_pos: Tuple[int, int],
+        obstacles: Optional[Set[Tuple[int, int]]] = None
+    ) -> Tuple[Tuple[int, int], int]:
+        """
+        Returns the optimal ((entry_x, entry_y), belt_rotation_into_hub)
+        for any source position.
+        Hub occupies [-2..1, -2..1].
+        """
+        slots = self.hub_entry_slots()
 
         if obstacles:
             free_slots = [s for s in slots if s[0] not in obstacles]
@@ -465,6 +816,200 @@ class ConveyorRouter:
         path2_belts = self.path_to_belts(path2, start_direction=out_dir, final_rotation=entry_direction)
         return [miner_spec] + path1_belts + mid_machines + path2_belts
 
+    # ------------------------------------------------------------------ #
+    # Multi-stage cut/rotate pipelines (level 6 "Cu------" and friends)
+    # ------------------------------------------------------------------ #
+
+    def plan_chain_and_conveyor(
+        self,
+        patch_tile: Tuple[int, int],
+        hub_entry_tile: Tuple[int, int],
+        entry_direction: int,
+        obstacles: Set[Tuple[int, int]],
+        chain: List[Dict[str, Any]],
+        spine_dir: Optional[int] = None
+    ) -> Optional[List[EntitySpec]]:
+        """
+        Plans miner -> [cutter | rotater]* -> Hub for an ordered operation chain.
+
+        Geometry (verified against the live game, see router.get_cutter_geometry):
+          * a cutter with rotation r sits at origin O, occupies {O, O+p} and is fed by a belt
+            on O-f; it ejects the two halves onto O+f (left half) and O+f+p (right half);
+          * a rotater sits at M, is fed by a belt on M-f and ejects onto M+f;
+          * f = ROTATION_TO_DIR[r], p = right normal of f.
+
+        Every cutter's unwanted half is dropped straight into a trash placed on that output
+        tile: a belt that dead-ends without a receiver saturates after ~4 s and stalls the
+        whole pipeline, which is the classic "cutter produces nothing" failure.
+        """
+        if not chain:
+            return None
+
+        miner_x, miner_y = int(round(patch_tile[0])), int(round(patch_tile[1]))
+        miner_tile = (miner_x, miner_y)
+
+        if spine_dir is not None:
+            candidates = [spine_dir]
+        else:
+            # Prefer a spine pointing at the Hub, then the opposite, then the two laterals.
+            candidates = [
+                entry_direction,
+                (entry_direction + 180) % 360,
+                (entry_direction + 90) % 360,
+                (entry_direction + 270) % 360,
+            ]
+
+        best_specs: Optional[List[EntitySpec]] = None
+        best_belt_count = float("inf")
+        for rot in candidates:
+            attempt = self._layout_chain(
+                miner_tile, rot, hub_entry_tile, entry_direction, obstacles, chain
+            )
+            if attempt is None:
+                continue
+            specs, belt_count = attempt
+            if belt_count < best_belt_count:
+                best_specs, best_belt_count = specs, belt_count
+        return best_specs
+
+    def _layout_chain(
+        self,
+        miner_tile: Tuple[int, int],
+        spine_rotation: int,
+        hub_entry_tile: Tuple[int, int],
+        entry_direction: int,
+        obstacles: Set[Tuple[int, int]],
+        chain: List[Dict[str, Any]]
+    ) -> Optional[Tuple[List[EntitySpec], int]]:
+        f = ROTATION_TO_DIR[spine_rotation]
+        p = (-f[1], f[0])
+
+        specs: List[EntitySpec] = []
+        used: Set[Tuple[int, int]] = set()
+
+        def is_free(tile: Tuple[int, int]) -> bool:
+            return (
+                tile not in self.hub_tiles
+                and tile not in obstacles
+                and tile not in used
+            )
+
+        def step(tile: Tuple[int, int], times: int = 1) -> Tuple[int, int]:
+            return (tile[0] + f[0] * times, tile[1] + f[1] * times)
+
+        belted: Set[Tuple[int, int]] = set()
+
+        def belt(tile: Tuple[int, int]) -> None:
+            if tile in belted:
+                return
+            belted.add(tile)
+            used.add(tile)
+            specs.append(EntitySpec(
+                building="belt",
+                x=tile[0],
+                y=tile[1],
+                rotation=spine_rotation,
+                rotationVariant=0,
+            ))
+
+        if not is_free(miner_tile):
+            return None
+        used.add(miner_tile)
+        specs.append(EntitySpec(
+            building="miner",
+            x=miner_tile[0],
+            y=miner_tile[1],
+            rotation=spine_rotation,
+            variant="default",
+        ))
+
+        # feed = tile that must hold a belt pushing into the next machine.
+        feed = step(miner_tile)
+
+        for op in chain:
+            if op.get("op") == "cut":
+                origin = step(feed)                      # O, fed by the belt on O-f
+                second = (origin[0] + p[0], origin[1] + p[1])
+                left_out = step(origin)                  # O+f   -> left half  (slot 0)
+                right_out = (left_out[0] + p[0], left_out[1] + p[1])  # O+f+p -> right half (slot 1)
+                keep_half = int(op.get("keep_half", 0))
+                keep = left_out if keep_half == 0 else right_out
+                reject = right_out if keep_half == 0 else left_out
+
+                needed = [origin, second, keep, reject]
+                if feed not in belted:
+                    needed.insert(0, feed)
+                if len(set(needed)) != len(needed) or not all(is_free(t) for t in needed):
+                    return None
+
+                belt(feed)
+                used.update({origin, second})
+                specs.append(EntitySpec(
+                    building="cutter",
+                    x=origin[0],
+                    y=origin[1],
+                    rotation=spine_rotation,
+                    rotationVariant=0,
+                    variant="default",
+                ))
+                used.add(reject)
+                specs.append(EntitySpec(
+                    building="trash",
+                    x=reject[0],
+                    y=reject[1],
+                    rotation=0,
+                    variant="default",
+                ))
+                belt(keep)
+                feed = keep
+
+            elif op.get("op") == "rotate":
+                degrees = int(op.get("degrees", 90)) % 360
+                variant = {90: "default", 180: "rotate180", 270: "ccw"}.get(degrees)
+                if variant is None:
+                    return None
+                machine = step(feed)
+                out = step(machine)
+
+                needed = [machine, out]
+                if feed not in belted:
+                    needed.insert(0, feed)
+                if len(set(needed)) != len(needed) or not all(is_free(t) for t in needed):
+                    return None
+
+                belt(feed)
+                used.add(machine)
+                specs.append(EntitySpec(
+                    building="rotater",
+                    x=machine[0],
+                    y=machine[1],
+                    rotation=spine_rotation,
+                    rotationVariant=0,
+                    variant=variant,
+                ))
+                belt(out)
+                feed = out
+
+            else:
+                return None
+
+        # Final approach: route belts from the tile after the last stage into the Hub slot.
+        approach_start = step(feed)
+        path = self.find_path(
+            approach_start, hub_entry_tile, obstacles | used, max_search=4000
+        )
+        if not path:
+            return None
+
+        approach = self.path_to_belts(
+            path, start_direction=spine_rotation, final_rotation=entry_direction
+        )
+        for spec in approach:
+            if (spec.x, spec.y) in used:
+                return None
+
+        return specs + approach, len(approach)
+
     def plan_painting_line(
         self,
         shape_patch_tile: Tuple[int, int],
@@ -528,6 +1073,14 @@ class ConveyorRouter:
                     needed = footprint | {t_in_shape, t_in_color, t_out}
                     if any(self.is_blocked(t, base_obs) for t in needed):
                         continue
+                    # The miner feed tile must be outside the painter footprint: the belts
+                    # feeding the painter cannot share a tile with the machine itself.
+                    if shape_belt_start in footprint or color_belt_start in footprint:
+                        continue
+                    if shape_belt_start == color_belt_start:
+                        continue
+                    if t_out in footprint or t_in_shape in footprint or t_in_color in footprint:
+                        continue
 
                     # Path 1 (Fast Prune): Painter output -> Hub entry
                     obs_out = base_obs | footprint | {t_in_shape, t_in_color}
@@ -545,6 +1098,20 @@ class ConveyorRouter:
                     obs2 = base_obs | footprint | {t_in_shape, t_out, hub_entry_tile} | set(path_shape) | set(path_out)
                     path_color = self.find_path(color_belt_start, t_in_color, obs2, max_search=2000)
                     if not path_color:
+                        continue
+
+                    # Reject crossing / overlapping conveyor runs and any belt that would
+                    # sit on the painter footprint or on the other miner's feed tile.
+                    tiles_shape = set(path_shape)
+                    tiles_color = set(path_color)
+                    tiles_out = set(path_out)
+                    if (tiles_shape & tiles_color) or (tiles_shape & tiles_out) or (tiles_color & tiles_out):
+                        continue
+                    if (tiles_shape | tiles_color | tiles_out) & footprint:
+                        continue
+                    if (tiles_color | tiles_out) & {shape_belt_start}:
+                        continue
+                    if (tiles_shape | tiles_out) & {color_belt_start}:
                         continue
 
                     cost = len(path_shape) + len(path_color) + len(path_out)
@@ -921,4 +1488,142 @@ class ConveyorRouter:
         specs.extend(self.path_to_belts(path_out, start_direction=90, final_rotation=entry_direction))
 
         return specs
+
+    def plan_parallel_lines(
+        self,
+        build_one: Callable[[Tuple[int, int], Tuple[int, int], int, Set[Tuple[int, int]]], Optional[List[EntitySpec]]],
+        shape_tiles: List[Tuple[int, int]],
+        hub_slots: Optional[List[Tuple[Tuple[int, int], int]]] = None,
+        obstacles: Optional[Set[Tuple[int, int]]] = None,
+        max_lanes: int = 3,
+    ) -> Optional[Tuple[List[EntitySpec], List[Dict[str, Any]]]]:
+        """Repeat one production line over several patch tiles and hub slots.
+
+        Throughput in shapez is bounded by the machines, not by the belts: a
+        painter needs 6 seconds per item, so one painter caps a line at ten
+        items per minute no matter how fast the miner is. The fix is parallel
+        lanes -- one miner on each tile of the vein, each with its own painter
+        and its own hub entry slot. This method only decides *which* tiles and
+        slots, then asks build_one (a bound planner) for each lane and refuses
+        any lane whose footprint hits something already planned.
+
+        Returns (specs, lanes) where each lane records the tiles and direction
+        it was built with, so a repair can replay exactly the same lanes.
+        """
+        obs = set(obstacles or ())
+        slots = list(hub_slots) if hub_slots is not None else self.hub_entry_slots()
+        specs: List[EntitySpec] = []
+        lanes: List[Dict[str, Any]] = []
+        # Bound the search: a mix & paint lane costs several seconds to route, so a
+        # futile sweep over every tile x every hub slot would stall planning entirely.
+        for shape_tile in list(shape_tiles)[: int(max_lanes) + 2]:
+            if len(lanes) >= int(max_lanes):
+                break
+            tile = (int(round(shape_tile[0])), int(round(shape_tile[1])))
+            if tile in obs:
+                continue
+            for slot, entry_dir in sorted(slots, key=lambda s: manhattan_distance(tile, s[0]))[:6]:
+                if slot in obs:
+                    continue
+                try:
+                    lane_specs = build_one(tile, slot, entry_dir, obs)
+                except Exception:
+                    lane_specs = None
+                if not lane_specs:
+                    continue
+                footprint: Set[Tuple[int, int]] = set()
+                for spec in lane_specs:
+                    footprint |= footprint_tiles(
+                        spec.building, spec.x, spec.y, spec.rotation, spec.variant
+                    )
+                if footprint & obs:
+                    continue
+                obs |= footprint
+                specs.extend(lane_specs)
+                lanes.append({
+                    "shape_patch": [tile[0], tile[1]],
+                    "hub_entry": [slot[0], slot[1]],
+                    "entry_dir": int(entry_dir),
+                })
+                break
+        if not specs or not lanes:
+            return None
+        return specs, lanes
+
+    def build_from_recipe(
+        self,
+        recipe: Optional[Dict[str, Any]],
+        obstacles: Set[Tuple[int, int]]
+    ) -> Optional[List[EntitySpec]]:
+        """Replay a previously chosen plan recipe against the current map.
+
+        A recipe records *what* the line is supposed to produce (operation type plus
+        the patches it was built on), never the belt tiles. Repair must rebuild the
+        same pipeline: re-routing a cut & paint line as "miner -> hub" would place a
+        perfectly valid belt run that delivers the raw shape and can never satisfy
+        the goal, which is exactly the repair loop this guards against.
+        """
+        if not recipe:
+            return None
+        lanes = recipe.get("lanes")
+        if isinstance(lanes, list) and lanes:
+            # Parallel build: each lane is the same recipe over a different patch
+            # tile and hub slot. Replaying only one of them would silently rebuild
+            # a factory with a fraction of the throughput it was designed for.
+            combined: List[EntitySpec] = []
+            lane_obstacles = set(obstacles or ())
+            for lane in lanes:
+                single = {k: v for k, v in recipe.items() if k != "lanes"}
+                if isinstance(lane, dict):
+                    single.update(lane)
+                lane_specs = self.build_from_recipe(single, lane_obstacles)
+                if not lane_specs:
+                    continue
+                for spec in lane_specs:
+                    lane_obstacles |= footprint_tiles(
+                        spec.building, spec.x, spec.y, spec.rotation, spec.variant
+                    )
+                combined.extend(lane_specs)
+            return combined or None
+        op = recipe.get("op")
+        try:
+            patch = tuple(recipe["shape_patch"])
+            hub_entry = tuple(recipe["hub_entry"])
+            entry_dir = int(recipe.get("entry_dir") or 0)
+        except (KeyError, TypeError):
+            return None
+
+        if op == "raw":
+            return self.plan_miner_and_conveyor(patch, hub_entry, entry_dir, obstacles)
+        if op == "cut":
+            return self.plan_cutter_and_conveyor(
+                patch, hub_entry, entry_dir, obstacles,
+                keep_half=recipe.get("keep_half") if recipe.get("keep_half") is not None else 0,
+                rotation=int(recipe.get("rotation") or 0),
+            )
+        if op == "chain":
+            chain = recipe.get("chain") or []
+            if not chain:
+                return None
+            return self.plan_chain_and_conveyor(patch, hub_entry, entry_dir, obstacles, chain)
+        if op == "paint":
+            color = recipe.get("color_patch")
+            if color is None:
+                return None
+            return self.plan_painting_line(patch, tuple(color), hub_entry, entry_dir, obstacles)
+        if op == "cut_and_paint":
+            color = recipe.get("color_patch")
+            if color is None:
+                return None
+            return self.plan_cut_and_paint_line(
+                patch, tuple(color), hub_entry, entry_dir, obstacles,
+                keep_half=recipe.get("keep_half") if recipe.get("keep_half") is not None else 1,
+                rotation=int(recipe.get("rotation") or 0),
+            )
+        if op == "mix_and_paint":
+            c1, c2 = recipe.get("color1_patch"), recipe.get("color2_patch")
+            if c1 is None or c2 is None:
+                return None
+            return self.plan_mix_and_paint_line(patch, tuple(c1), tuple(c2), hub_entry, entry_dir, obstacles)
+        return None
 

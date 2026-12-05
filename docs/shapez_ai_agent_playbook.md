@@ -365,6 +365,18 @@ NOT_STARTED
 4. 汇合前确认物品顺序不会造成后续 Stacker / Painter 的输入错配。
 5. 重新合流后验证总流量、机器节拍和输出形状。
 
+### 模式 C-1：产能放大（并行产线，本仓库已实现）
+
+适用：目标产量高（后期关卡 480 / 600 / 800 / 1000），单线交付速度不够。
+
+关键事实（1.5.6 实测）：
+
+1. 产能瓶颈在机器节拍，不在皮带：Painter 每件 6s ≈ 10 件/分钟，Cutter 4s，Mixer 3s。想把 20 件/分钟提到 60+，只能加机器。
+2. 一个 2x2 资源脉的**每个格子都能放一台 Miner**（实测 4 台同时放置成功），因此"每格一台 Miner + 各自独立加工线 + 各自独立 Hub 入口槽"是最省事的产能倍增手段，不需要合流器把多条线挤回一条。
+3. Hub 四边共 16 个入口槽（上 y=-3 / 下 y=2 / 左 x=-3 / 右 x=2），足够容纳 3~4 条并行线。
+4. 实现：`ConveyorRouter.plan_parallel_lines(build_one, shape_tiles, hub_slots, obstacles, max_lanes)` 负责选"哪些脉格 + 哪个 Hub 槽"，逐条调用单线规划器，并拒绝任何与已规划 footprint 冲突的车道；`build_from_recipe` 认得 recipe 里的 `lanes` 列表，修复时逐车道重放，不会把 3 车道的工厂修成 1 车道。
+5. 护栏：每条车道的皮带/机器都必须真的被接走（死路会压死上游），所以每车道规划完仍要过 `validate_route`。
+
 ### 模式 D：切割与副产物处理
 
 适用：需要半形状、四分之一形状或复杂象限重组。
@@ -402,6 +414,26 @@ NOT_STARTED
 6. 通过游戏内 Shape Viewer 或 Mod 读取最终输出的 Shape Key，确认精确匹配，而不是只看图形外观。
 
 ---
+
+### 模式 E：堆叠装配（quadrant assembly，源码已标定，布局尚未实现）
+
+适用：目标形状由多个不同颜色的象限、或两层以上组成（如 `CgScScCg`、`CbCbCbRb:CwCwCwCw`）。这类目标没有任何矿脉能直接开采，切割/旋转/染色也拼不出来。
+
+源码事实（1.5.6 `MetaStackerBuilding` / `_process_STACKER`）：
+
+1. Stacker 尺寸 2x1；两个输入槽都在**南侧**（`ItemAcceptorComponent` slots `(0,0)`/`(1,0)`，`direction: bottom`，filter `shape`），输出在北侧 `(0,0)`/`top`。
+2. 处理逻辑 `shapeActionStack(items[0], items[1])` → `cloneAndStackWith`：**item0 是底(base)，item1 是上(top)**；top 的每个象限追加到该象限已有的层**之上**，所以 top 会填充 base 的空象限，而不是覆盖。
+3. `buildingSpeeds.stacker = 1/8`：8 秒/件，是全游戏最慢的机器；4 个象限合成必须 3 次 stack ⇒ 单车道 ~2.5 件/分钟，必须叠加并行车道。
+
+已实现的编译器前端（`shapez-ai/python/planner/shape_analyzer.py`）：
+
+- `single_quadrant_code(shape, quadrant, color)`：单象限形状码（层内象限顺序 TR, BR, BL, TL）。
+- `paint_shape_code(code, color)`：把 `u` 换成目标颜色。
+- `stack_shape_codes(base, top)`：模拟一次 stack（每象限列拼接、超过 4 层返回 None）。
+- `plan_shape_assembly(target)`：把目标拆成单象限原子（每个原子自带 `raw` 矿种 + `chain` 切割/旋转序列 + `needs_painter`），并按 `(layer, quadrant)` 左深顺序生成 `merge_order`，回放必须精确等于目标才返回；`analyze_target_goal` 因此新增 `op_type="assemble"`。
+- 实测：`CgScScCg` → 4 原子 / 3 次 stack（TR、TL 用 Cu 圆 + 绿，BR、BL 用 Su 星 + 青）；`CbCbCbRb:CwCwCwCw` → 8 原子 / 7 次 stack。
+
+未实现（下一步）：router 的 stacker 级联布局 —— rot90 stacker 输入来自西侧 `(X,Y)`/`(X,Y+1)`、输出东侧 `(X+1,Y)`，级联间距 2 格，第 2 条起每条支线用一条东行皮带补位（同 `plan_fanout` 的中间车道规则）。当前 `main.py` 遇到 `assemble` 会明确拒绝建造并 HUD 显示「需要堆叠装配」，不再乱造一条交不了货的线。
 
 ## 5. 人类高效设计参考：如何学习，而不是盲目复制
 
